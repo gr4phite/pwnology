@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Write your own pwntools solvers, run them against real targets, and track your progress.">
+  <meta name="generator" content="site/build.py">
+  <title>Interactive workshop · Pwnology</title>
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem('pwn-theme');
+        const theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.dataset.theme = theme;
+      } catch { document.documentElement.dataset.theme = 'light'; }
+    })();
+  </script>
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="assets/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="index.html" aria-label="Pwnology home">
+      <span class="brand-mark" aria-hidden="true">&lt;*&gt;</span>
+      <span>pwn<span class="brand-accent">ology</span></span>
+    </a>
+    <span class="offline-badge"><span aria-hidden="true"></span> Offline-ready</span>
+    <button class="theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false" title="Toggle color theme">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.3A8.5 8.5 0 0 1 8.7 3.8 8.5 8.5 0 1 0 20.2 15.3Z"/></svg>
+      <span class="theme-label">Dark</span>
+    </button>
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">Browse</button>
+  </header>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar" aria-label="Tutorial navigation">
+      <label class="nav-filter-label" for="nav-filter">Find a page</label>
+      <input class="nav-filter" id="nav-filter" type="search" placeholder="Filter topics…" autocomplete="off">
+      <nav><section class="nav-group"><h2>Start here</h2><a class="nav-link" href="index.html"><span>Pwnology</span></a></section><section class="nav-group"><h2>Chapters</h2><a class="nav-link" href="foundations.html"><span>Binary foundations</span></a><a class="nav-link" href="stack.html"><span>Stack corruption &amp; ROP</span></a><a class="nav-link" href="format-string.html"><span>Format strings</span></a><a class="nav-link" href="heap.html"><span>Heap exploitation</span></a><a class="nav-link" href="advanced.html"><span>SROP &amp; seccomp</span></a></section><section class="nav-group"><h2>Practice</h2><a class="nav-link active" href="workshop.html" aria-current="page"><span>Interactive workshop</span></a></section><section class="nav-group"><h2>Field guides</h2><a class="nav-link" href="tips-tricks.html"><span>Practical tips &amp; tricks</span></a><a class="nav-link" href="x86-on-arm.html"><span>x86 pwn on ARM Linux</span></a></section><section class="nav-group"><h2>Reference</h2><a class="nav-link" href="pwntools.html"><span>Pwntools cheatsheet</span></a><a class="nav-link" href="pwndbg.html"><span>Pwndbg cheatsheet</span></a></section></nav>
+      <div class="sidebar-note"><strong>Learn by doing.</strong><br>Seven local labs. Every exploit asserted.</div>
+    </aside>
+    <main class="content" id="content">
+      <div class="page-meta">
+        <span>Practice</span>
+        <a class="markdown-source" href="https://github.com/gr4phite/pwnology/blob/main/docs/06-workshop.md">View Markdown <span aria-hidden="true">↗</span></a>
+      </div>
+      <header class="page-header">
+        <h1>Interactive workshop</h1>
+        <p>Write your own pwntools solvers, run them against real targets, and track your progress.</p>
+      </header>
+      <article class="markdown-body">
+<p>The written chapters explain the techniques; the workshop makes you apply them. It creates incomplete pwntools scripts, runs them against the actual lab binaries, and records which lessons you have completed.</p>
+<p>There is no browser interface or extra TUI dependency. The workshop is a small command loop that works in a normal terminal and over SSH.</p>
+<h2 id="run-without-cloning">Run without cloning<a class="headerlink" href="#run-without-cloning" title="Permanent link">&para;</a></h2>
+<p>On x86-64 Linux with Python 3, GCC, and Make:</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://gr4phite.github.io/pwnology/tutorial.sh<span class="w"> </span><span class="p">|</span><span class="w"> </span>bash
+</code></pre></div>
+
+<p>The script is self-contained and also available in the repository as <code>tutorial.sh</code>. It installs into <code>~/.local/share/pwnology</code> by default, creates an isolated Python environment, builds the labs, and launches the workshop. It does not need sudo and preserves <code>work/</code> between runs. Set <code>PWNOLOGY_HOME</code> to use a different installation directory.</p>
+<p>To inspect before execution, download or open <code>tutorial.sh</code> in a browser first. To list lessons without entering the interactive loop:</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://gr4phite.github.io/pwnology/tutorial.sh<span class="w"> </span><span class="p">|</span><span class="w"> </span>bash<span class="w"> </span>-s<span class="w"> </span>--<span class="w"> </span>list
+</code></pre></div>
+
+<p>The bootstrap builds native x86-64 binaries. On ARM Linux, use the <a href="x86-on-arm.html">x86-on-ARM guide</a> to prepare an emulated environment first.</p>
+<h2 id="start-from-a-cloned-repository">Start from a cloned repository<a class="headerlink" href="#start-from-a-cloned-repository" title="Permanent link">&para;</a></h2>
+<p>Build the labs and activate the Python environment described in <a href="index.html#setup">Setup</a>, then run:</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>tutorial.py
+</code></pre></div>
+
+<p>A typical session looks like:</p>
+<div class="highlight"><pre><span></span><code>pwn&gt; next
+pwn&gt; hint ret2win
+pwn&gt; check ret2win
+pwn&gt; next
+pwn&gt; quit
+</code></pre></div>
+
+<p>The same operations work without entering the command loop:</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>tutorial.py<span class="w"> </span>list
+python3<span class="w"> </span>tutorial.py<span class="w"> </span>show<span class="w"> </span>ret2win
+python3<span class="w"> </span>tutorial.py<span class="w"> </span>start<span class="w"> </span>ret2win
+python3<span class="w"> </span>tutorial.py<span class="w"> </span>hint<span class="w"> </span>ret2win
+python3<span class="w"> </span>tutorial.py<span class="w"> </span>check<span class="w"> </span>ret2win
+</code></pre></div>
+
+<h2 id="the-editruninspect-loop">The edit–run–inspect loop<a class="headerlink" href="#the-editruninspect-loop" title="Permanent link">&para;</a></h2>
+<p>For each lesson:</p>
+<ol>
+<li>Run <code>start LESSON</code> to create <code>work/LESSON/solve.py</code>.</li>
+<li>Read the linked chapter and inspect the lab in pwndbg.</li>
+<li>Replace the starter's incomplete exploit logic with your own.</li>
+<li>Run <code>check LESSON</code> to execute your script against the real target.</li>
+<li>If it fails, read the last solver output, inspect the relevant state, and request a hint.</li>
+</ol>
+<p>The checker requires both a zero exit status and the lesson's expected target result. A passing lesson is stored in <code>work/progress.json</code>.</p>
+<p>Your existing work is never overwritten by <code>start</code>. To deliberately replace a starter from the command line:</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>tutorial.py<span class="w"> </span>start<span class="w"> </span>ret2win<span class="w"> </span>--force
+</code></pre></div>
+
+<p>Use this only when you no longer need the existing script.</p>
+<h2 id="workshop-lessons">Workshop lessons<a class="headerlink" href="#workshop-lessons" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Lesson</th>
+<th>Your task</th>
+<th>Main concept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ret2win</code></td>
+<td>Overwrite saved RIP and align the stack</td>
+<td>Stack layout and control flow</td>
+</tr>
+<tr>
+<td><code>ret2libc</code></td>
+<td>Leak a GOT entry, rebase libc, and invoke a shell</td>
+<td>Two-stage ROP</td>
+</tr>
+<tr>
+<td><code>format</code></td>
+<td>Change a global with a generated format payload</td>
+<td>Arbitrary write</td>
+</tr>
+<tr>
+<td><code>canary</code></td>
+<td>Leak and restore a canary before ROP</td>
+<td>Mitigation bypass through information disclosure</td>
+</tr>
+<tr>
+<td><code>tcache</code></td>
+<td>Leak a heap key and poison a protected freelist</td>
+<td>UAF and safe-linking</td>
+</tr>
+</tbody>
+</table>
+<p>The remaining fastbin and SROP labs in <code>labs/exploits/</code> are useful follow-on exercises. Their reference solvers demonstrate the final primitive without adding more required workshop steps.</p>
+<h2 id="what-the-checker-doesand-does-not-do">What the checker does—and does not do<a class="headerlink" href="#what-the-checker-doesand-does-not-do" title="Permanent link">&para;</a></h2>
+<p>The workshop runs your script locally with these environment variables:</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PWN_LAB_BINARY</code></td>
+<td>Absolute path to the lesson's target binary</td>
+</tr>
+<tr>
+<td><code>PWN_LAB_LIBC</code></td>
+<td>Matching local libc path, supplied to <code>ret2libc</code></td>
+</tr>
+<tr>
+<td><code>PWNLIB_NOTERM</code></td>
+<td>Disables terminal-specific pwntools output behavior</td>
+</tr>
+</tbody>
+</table>
+<p>It uses a 15-second timeout and prints the tail of failed solver output. This is a learning check, not an adversarial grading system: the goal is to understand and produce the exploit, not to defend against someone spoofing their own local output.</p>
+<p>To keep workspaces outside the repository or run an isolated copy:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">PWNOLOGY_WORK</span><span class="o">=</span>/tmp/my-pwn-work<span class="w"> </span>python3<span class="w"> </span>tutorial.py<span class="w"> </span>list
+</code></pre></div>
+
+<h2 id="a-good-debugging-habit">A good debugging habit<a class="headerlink" href="#a-good-debugging-habit" title="Permanent link">&para;</a></h2>
+<p>Do not respond to a failed check by randomly changing the payload. Write down the last known good state:</p>
+<ul>
+<li>Which input stage completed?</li>
+<li>Which address or register is wrong?</li>
+<li>Does the process exit, hang, crash, or trip a mitigation?</li>
+<li>Can you reproduce that state at a pwndbg breakpoint?</li>
+</ul>
+<p>Then change one assumption at a time. If you need a reference, compare your approach with <code>labs/exploits/LESSON.py</code> <strong>after</strong> attempting the exercise, and explain each difference rather than copying the whole file.</p></article>
+      <nav class="pager" aria-label="Adjacent pages"><a class="pager-link previous" href="advanced.html"><span>Previous</span><strong>SROP &amp; seccomp</strong></a><a class="pager-link next" href="tips-tricks.html"><span>Next</span><strong>Practical tips &amp; tricks</strong></a></nav>
+      <footer class="page-footer">Authorized labs only · Linux x86-64 · Built as static HTML</footer>
+    </main>
+    <aside class="page-toc" aria-label="On this page">
+      <p>On this page</p>
+      <div class="toc">
+<ul>
+<li><a href="#run-without-cloning">Run without cloning</a></li>
+<li><a href="#start-from-a-cloned-repository">Start from a cloned repository</a></li>
+<li><a href="#the-editruninspect-loop">The edit–run–inspect loop</a></li>
+<li><a href="#workshop-lessons">Workshop lessons</a></li>
+<li><a href="#what-the-checker-doesand-does-not-do">What the checker does—and does not do</a></li>
+<li><a href="#a-good-debugging-habit">A good debugging habit</a></li>
+</ul>
+</div>
+
+    </aside>
+  </div>
+</body>
+</html>

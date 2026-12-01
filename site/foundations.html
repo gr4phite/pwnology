@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="The ELF, stack, calling-convention, and mitigation model behind every later exploit.">
+  <meta name="generator" content="site/build.py">
+  <title>Binary foundations · Pwnology</title>
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem('pwn-theme');
+        const theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.dataset.theme = theme;
+      } catch { document.documentElement.dataset.theme = 'light'; }
+    })();
+  </script>
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="assets/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="index.html" aria-label="Pwnology home">
+      <span class="brand-mark" aria-hidden="true">&lt;*&gt;</span>
+      <span>pwn<span class="brand-accent">ology</span></span>
+    </a>
+    <span class="offline-badge"><span aria-hidden="true"></span> Offline-ready</span>
+    <button class="theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false" title="Toggle color theme">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.3A8.5 8.5 0 0 1 8.7 3.8 8.5 8.5 0 1 0 20.2 15.3Z"/></svg>
+      <span class="theme-label">Dark</span>
+    </button>
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">Browse</button>
+  </header>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar" aria-label="Tutorial navigation">
+      <label class="nav-filter-label" for="nav-filter">Find a page</label>
+      <input class="nav-filter" id="nav-filter" type="search" placeholder="Filter topics…" autocomplete="off">
+      <nav><section class="nav-group"><h2>Start here</h2><a class="nav-link" href="index.html"><span>Pwnology</span></a></section><section class="nav-group"><h2>Chapters</h2><a class="nav-link active" href="foundations.html" aria-current="page"><span>Binary foundations</span></a><a class="nav-link" href="stack.html"><span>Stack corruption &amp; ROP</span></a><a class="nav-link" href="format-string.html"><span>Format strings</span></a><a class="nav-link" href="heap.html"><span>Heap exploitation</span></a><a class="nav-link" href="advanced.html"><span>SROP &amp; seccomp</span></a></section><section class="nav-group"><h2>Practice</h2><a class="nav-link" href="workshop.html"><span>Interactive workshop</span></a></section><section class="nav-group"><h2>Field guides</h2><a class="nav-link" href="tips-tricks.html"><span>Practical tips &amp; tricks</span></a><a class="nav-link" href="x86-on-arm.html"><span>x86 pwn on ARM Linux</span></a></section><section class="nav-group"><h2>Reference</h2><a class="nav-link" href="pwntools.html"><span>Pwntools cheatsheet</span></a><a class="nav-link" href="pwndbg.html"><span>Pwndbg cheatsheet</span></a></section></nav>
+      <div class="sidebar-note"><strong>Learn by doing.</strong><br>Seven local labs. Every exploit asserted.</div>
+    </aside>
+    <main class="content" id="content">
+      <div class="page-meta">
+        <span>Chapter 1</span>
+        <a class="markdown-source" href="https://github.com/gr4phite/pwnology/blob/main/docs/01-foundations.md">View Markdown <span aria-hidden="true">↗</span></a>
+      </div>
+      <header class="page-header">
+        <h1>Binary foundations</h1>
+        <p>The ELF, stack, calling-convention, and mitigation model behind every later exploit.</p>
+      </header>
+      <article class="markdown-body">
+<h2 id="11-the-machine-model-that-matters">1.1 The machine model that matters<a class="headerlink" href="#11-the-machine-model-that-matters" title="Permanent link">&para;</a></h2>
+<p>A native program executes bytes as instructions. The instruction pointer (<code>RIP</code>) selects the next instruction; the stack pointer (<code>RSP</code>) tracks call frames and return addresses; general registers carry arguments and temporary values. Corrupting data becomes exploitation when that data later controls a pointer, size, lifetime decision, format directive, or return address.</p>
+<p>This tutorial targets <strong>little-endian x86-64 SysV on Linux</strong>. Other architectures use the same ideas but different registers, gadgets, frame layouts, and alignment.</p>
+<h3 id="sysv-function-call-abi">SysV function-call ABI<a class="headerlink" href="#sysv-function-call-abi" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Location/rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Integer/pointer arguments 1–6</td>
+<td><code>RDI</code>, <code>RSI</code>, <code>RDX</code>, <code>RCX</code>, <code>R8</code>, <code>R9</code></td>
+</tr>
+<tr>
+<td>Return value</td>
+<td><code>RAX</code> (<code>RDX:RAX</code> for some wide values)</td>
+</tr>
+<tr>
+<td>Instruction pointer</td>
+<td><code>RIP</code>; cannot be loaded directly with <code>mov</code></td>
+</tr>
+<tr>
+<td>Stack pointer/base pointer</td>
+<td><code>RSP</code> / <code>RBP</code> (frame pointers are optional in optimized code)</td>
+</tr>
+<tr>
+<td>Callee-saved registers</td>
+<td><code>RBX</code>, <code>RBP</code>, <code>R12</code>–<code>R15</code></td>
+</tr>
+<tr>
+<td>Caller-saved registers</td>
+<td><code>RAX</code>, <code>RCX</code>, <code>RDX</code>, <code>RSI</code>, <code>RDI</code>, <code>R8</code>–<code>R11</code></td>
+</tr>
+<tr>
+<td>Stack alignment</td>
+<td>Immediately before <code>call</code>, <code>RSP</code> is 16-byte aligned; at function entry, <code>RSP % 16 == 8</code> because <code>call</code> pushed 8 bytes</td>
+</tr>
+<tr>
+<td>Syscall arguments</td>
+<td><code>RDI</code>, <code>RSI</code>, <code>RDX</code>, <code>R10</code>, <code>R8</code>, <code>R9</code>; syscall number in <code>RAX</code></td>
+</tr>
+</tbody>
+</table>
+<p>A normal <code>call f</code> pushes the following instruction's address. <code>f</code> eventually executes <code>ret</code>, which pops that address into <code>RIP</code>. A stack overflow replaces the saved return address with a chosen code address; a ROP chain replaces the following stack words with more gadget addresses and arguments.</p>
+<h2 id="12-stack-frame-layout">1.2 Stack-frame layout<a class="headerlink" href="#12-stack-frame-layout" title="Permanent link">&para;</a></h2>
+<p>Compile the labs with frame pointers and no optimization so the layouts are stable. For this function:</p>
+<div class="highlight"><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">vuln</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="mi">32</span><span class="p">];</span>
+<span class="w">    </span><span class="n">read</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="mh">0x100</span><span class="p">);</span><span class="w">  </span><span class="cm">/* 256 bytes into 32 bytes */</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>GCC commonly reserves <code>0x20</code> bytes for <code>buf</code>, then saves <code>RBP</code> and <code>RIP</code> as follows:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">Offset from <code>buf</code></th>
+<th style="text-align: right;">Size</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">32</td>
+<td>Buffer</td>
+</tr>
+<tr>
+<td style="text-align: right;">32</td>
+<td style="text-align: right;">8</td>
+<td>Saved <code>RBP</code></td>
+</tr>
+<tr>
+<td style="text-align: right;">40</td>
+<td style="text-align: right;">8</td>
+<td>Saved <code>RIP</code></td>
+</tr>
+<tr>
+<td style="text-align: right;">48 onward</td>
+<td style="text-align: right;">variable</td>
+<td>Caller's stack data</td>
+</tr>
+</tbody>
+</table>
+<p>The overflow needs <strong>40 padding bytes</strong>, not 32. Do not treat that number as universal: compiler version, optimization, local variables, alignment, stack protector, and architecture all change it. Verify with disassembly, a cyclic pattern, or both.</p>
+<p>With a stack canary, a typical frame inserts the canary before saved <code>RBP</code>:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">Offset in the <code>canary</code> lab</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td>32-byte buffer</td>
+</tr>
+<tr>
+<td style="text-align: right;">32</td>
+<td>Padding to the canary slot</td>
+</tr>
+<tr>
+<td style="text-align: right;">40</td>
+<td>8-byte stack canary</td>
+</tr>
+<tr>
+<td style="text-align: right;">48</td>
+<td>Saved <code>RBP</code></td>
+</tr>
+<tr>
+<td style="text-align: right;">56</td>
+<td>Saved <code>RIP</code></td>
+</tr>
+</tbody>
+</table>
+<p>Overwriting the canary with the exact leaked value preserves the check; corrupting saved <code>RBP</code> is usually acceptable when the exploit never returns through the caller normally.</p>
+<h2 id="13-elf-sections-plt-and-got">1.3 ELF, sections, PLT, and GOT<a class="headerlink" href="#13-elf-sections-plt-and-got" title="Permanent link">&para;</a></h2>
+<p>An ELF contains file headers, program headers used by the loader, and section metadata useful for analysis. Important regions:</p>
+<table>
+<thead>
+<tr>
+<th>Region</th>
+<th>Purpose</th>
+<th>Exploitation relevance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>.text</code></td>
+<td>Executable code</td>
+<td>Gadgets and function offsets</td>
+</tr>
+<tr>
+<td><code>.rodata</code></td>
+<td>Constants/strings</td>
+<td><code>/bin/sh</code>, format strings, constants</td>
+</tr>
+<tr>
+<td><code>.data</code></td>
+<td>Initialized writable globals</td>
+<td>Arbitrary-write targets</td>
+</tr>
+<tr>
+<td><code>.bss</code></td>
+<td>Zero-initialized writable globals</td>
+<td>Fake structures, staging data, writes</td>
+</tr>
+<tr>
+<td><code>.got</code> / <code>.got.plt</code></td>
+<td>Resolved/imported addresses</td>
+<td>Libc leaks; overwrite under partial RELRO</td>
+</tr>
+<tr>
+<td><code>.plt</code></td>
+<td>Linker trampolines</td>
+<td>Call an imported function without knowing libc base</td>
+</tr>
+</tbody>
+</table>
+<p>For a dynamically linked call such as <code>puts("x")</code>, the binary initially calls <code>puts@plt</code>. Lazy binding resolves the symbol and stores its actual libc address in a GOT entry. Later calls use that address directly.</p>
+<div class="highlight"><pre><span></span><code>binary code → puts@plt → puts@got → libc puts
+</code></pre></div>
+
+<p>Two consequences drive ret2libc:</p>
+<ol>
+<li><code>puts(puts@got)</code> prints the resolved pointer as a string until a NUL byte, leaking several address bytes.</li>
+<li>Subtracting <code>puts</code>'s offset in the <strong>matching libc</strong> yields libc's load base.</li>
+</ol>
+<p>Full RELRO resolves relocations eagerly and makes GOT pages read-only. Partial RELRO generally leaves the lazy-binding GOT writable. NX controls instruction execution, not whether data pages can be written.</p>
+<h2 id="14-mitigations-and-what-they-actually-stop">1.4 Mitigations and what they actually stop<a class="headerlink" href="#14-mitigations-and-what-they-actually-stop" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Mitigation</th>
+<th>Mechanism</th>
+<th>What remains possible</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NX (<code>GNU_STACK RW</code>, not <code>RWE</code>)</td>
+<td>Stack data is not executable</td>
+<td>ROP, ret2libc, syscall-oriented programming, ORW</td>
+</tr>
+<tr>
+<td>Stack canary</td>
+<td>Random per-process value checked before return</td>
+<td>Leak and preserve it; exploit a different write; sometimes brute-force forked children</td>
+</tr>
+<tr>
+<td>ASLR</td>
+<td>Randomizes stack, heap, shared-library and often executable mappings</td>
+<td>Leak addresses; partial overwrite; brute force in favorable services</td>
+</tr>
+<tr>
+<td>PIE</td>
+<td>Main executable has a randomized base</td>
+<td>Leak any known code/data pointer and use relative offsets</td>
+</tr>
+<tr>
+<td>Partial RELRO</td>
+<td>Some relocation data protected; lazy GOT usually writable</td>
+<td>GOT overwrite</td>
+</tr>
+<tr>
+<td>Full RELRO + BIND_NOW</td>
+<td>GOT relocated early and made read-only</td>
+<td>Non-GOT control targets</td>
+</tr>
+<tr>
+<td>FORTIFY_SOURCE</td>
+<td>Checked libc wrappers for known object sizes</td>
+<td>Other bugs and unchecked paths remain</td>
+</tr>
+<tr>
+<td>CET/IBT/shadow stack</td>
+<td>Constrains indirect branches or returns where hardware/runtime enforce them</td>
+<td>Data-only attacks and valid-target strategies; verify actual enforcement</td>
+</tr>
+<tr>
+<td>seccomp</td>
+<td>Filters syscalls</td>
+<td>Allowed-syscall ROP, commonly ORW</td>
+</tr>
+</tbody>
+</table>
+<p><code>pwn checksec</code> reports ELF declarations. It does not prove kernel/hardware enforcement of every feature. A static binary has no external libc GOT to leak; look for embedded syscall gadgets and known code instead.</p>
+<h2 id="15-reconnaissance-workflow">1.5 Reconnaissance workflow<a class="headerlink" href="#15-reconnaissance-workflow" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>flowchart TD
+    A[Identify binary and runtime] --&gt; B[Record mitigations]
+    B --&gt; C[Map inputs and object lifetimes]
+    C --&gt; D[Find a memory-safety bug]
+    D --&gt; E[Measure the primitive in pwndbg]
+    E --&gt; F{Enough address knowledge?}
+    F -- No --&gt; G[Build a leak]
+    G --&gt; E
+    F -- Yes --&gt; H[Build write or control-flow primitive]
+    H --&gt; I[Reach win, shell, or ORW]
+    I --&gt; J[Test locally and against matching remote runtime]
+</code></pre></div>
+
+<p>Start with exact commands:</p>
+<div class="highlight"><pre><span></span><code>file<span class="w"> </span>challenge
+pwn<span class="w"> </span>checksec<span class="w"> </span>challenge
+ldd<span class="w"> </span>challenge
+readelf<span class="w"> </span>-hW<span class="w"> </span>challenge
+readelf<span class="w"> </span>-lW<span class="w"> </span>challenge
+readelf<span class="w"> </span>-sW<span class="w"> </span>challenge<span class="w"> </span><span class="p">|</span><span class="w"> </span>less
+readelf<span class="w"> </span>-rW<span class="w"> </span>challenge
+objdump<span class="w"> </span>-d<span class="w"> </span>-M<span class="w"> </span>intel<span class="w"> </span>challenge<span class="w"> </span>&gt;<span class="w"> </span>/tmp/challenge.asm
+strings<span class="w"> </span>-a<span class="w"> </span>-t<span class="w"> </span>x<span class="w"> </span>challenge<span class="w"> </span><span class="p">|</span><span class="w"> </span>less
+</code></pre></div>
+
+<p>Useful GDB startup:</p>
+<div class="highlight"><pre><span></span><code>gdb<span class="w"> </span>-q<span class="w"> </span>./challenge
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>set disassembly-flavor intel
+set pagination off
+start
+checksec
+vmmap
+context
+</code></pre></div>
+
+<p><code>start</code> is a GDB command that runs to a temporary breakpoint at <code>main</code>; a stripped or unusual binary may need <code>starti</code> instead. Pwndbg displays registers, disassembly, and stack automatically after stops.</p>
+<h2 id="16-find-overflow-offsets-with-cyclic-patterns">1.6 Find overflow offsets with cyclic patterns<a class="headerlink" href="#16-find-overflow-offsets-with-cyclic-patterns" title="Permanent link">&para;</a></h2>
+<p>A De Bruijn cyclic pattern has nonrepeating fixed-length subsequences. When a crash shows part of the pattern in <code>RIP</code> or at <code>RSP</code>, pwntools recovers its offset.</p>
+<p>Generate and send a pattern:</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>-<span class="w"> </span><span class="s">&lt;&lt;&#39;PY&#39;</span>
+<span class="s">from pwn import *</span>
+<span class="s">context.arch = &#39;amd64&#39;</span>
+<span class="s">open(&#39;/tmp/pattern&#39;, &#39;wb&#39;).write(cyclic(200))</span>
+<span class="s">PY</span>
+gdb<span class="w"> </span>-q<span class="w"> </span>./challenge
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>run &lt; /tmp/pattern
+# Inspect RIP and the stack after SIGSEGV.
+x/24gx $rsp
+cyclic -l 0x&lt;value-at-rsp&gt;
+</code></pre></div>
+
+<p>On x86-64, a noncanonical overwritten address may fault on <code>ret</code> while <code>RIP</code> still points at <code>ret</code>; the overwritten return address is then at <code>RSP</code>, not necessarily in <code>RIP</code>. Read the value and look it up instead of assuming the crash register.</p>
+<p>Pwntools-only workflow:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pwn</span><span class="w"> </span><span class="kn">import</span> <span class="o">*</span>
+<span class="n">context</span><span class="o">.</span><span class="n">binary</span> <span class="o">=</span> <span class="n">elf</span> <span class="o">=</span> <span class="n">ELF</span><span class="p">(</span><span class="s1">&#39;./challenge&#39;</span><span class="p">,</span> <span class="n">checksec</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">io</span> <span class="o">=</span> <span class="n">process</span><span class="p">(</span><span class="n">elf</span><span class="o">.</span><span class="n">path</span><span class="p">)</span>
+<span class="n">io</span><span class="o">.</span><span class="n">sendline</span><span class="p">(</span><span class="n">cyclic</span><span class="p">(</span><span class="mi">200</span><span class="p">))</span>
+<span class="n">io</span><span class="o">.</span><span class="n">wait</span><span class="p">()</span>
+<span class="n">core</span> <span class="o">=</span> <span class="n">Corefile</span><span class="p">(</span><span class="n">io</span><span class="o">.</span><span class="n">corefile</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="nb">hex</span><span class="p">(</span><span class="n">core</span><span class="o">.</span><span class="n">fault_addr</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">cyclic_find</span><span class="p">(</span><span class="n">core</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">core</span><span class="o">.</span><span class="n">rsp</span><span class="p">,</span> <span class="mi">8</span><span class="p">)))</span>
+</code></pre></div>
+
+<p>Core generation depends on <code>ulimit -c</code>, the system core pattern, permissions, and pwntools support. Use the debugger if no core is available.</p>
+<h2 id="17-address-arithmetic">1.7 Address arithmetic<a class="headerlink" href="#17-address-arithmetic" title="Permanent link">&para;</a></h2>
+<p>Define offsets relative to a module base:</p>
+<div class="highlight"><pre><span></span><code>absolute address = module base + symbol offset
+module base      = leaked absolute address - symbol offset
+</code></pre></div>
+
+<p>Pwntools applies <code>ELF.address</code> to subsequent <code>sym</code>, <code>got</code>, <code>plt</code>, and gadget lookups:</p>
+<div class="highlight"><pre><span></span><code><span class="n">elf</span><span class="o">.</span><span class="n">address</span> <span class="o">=</span> <span class="n">leaked_main</span> <span class="o">-</span> <span class="n">elf</span><span class="o">.</span><span class="n">sym</span><span class="o">.</span><span class="n">main</span>
+<span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;PIE base = </span><span class="si">{</span><span class="n">elf</span><span class="o">.</span><span class="n">address</span><span class="si">:</span><span class="s1">#x</span><span class="si">}</span><span class="s1">&#39;</span><span class="p">)</span>
+</code></pre></div>
+
+<p>Save the offset before rebasing when needed:</p>
+<div class="highlight"><pre><span></span><code><span class="n">main_offset</span> <span class="o">=</span> <span class="n">elf</span><span class="o">.</span><span class="n">sym</span><span class="o">.</span><span class="n">main</span>
+<span class="n">elf</span><span class="o">.</span><span class="n">address</span> <span class="o">=</span> <span class="n">leak</span> <span class="o">-</span> <span class="n">main_offset</span>
+</code></pre></div>
+
+<p>Do the same for libc:</p>
+<div class="highlight"><pre><span></span><code><span class="n">libc</span><span class="o">.</span><span class="n">address</span> <span class="o">=</span> <span class="n">leaked_puts</span> <span class="o">-</span> <span class="n">libc</span><span class="o">.</span><span class="n">sym</span><span class="o">.</span><span class="n">puts</span>
+<span class="n">system</span> <span class="o">=</span> <span class="n">libc</span><span class="o">.</span><span class="n">sym</span><span class="o">.</span><span class="n">system</span>
+<span class="n">bin_sh</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">libc</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">b</span><span class="s1">&#39;/bin/sh</span><span class="se">\0</span><span class="s1">&#39;</span><span class="p">))</span>
+</code></pre></div>
+
+<p>If <code>ELF.address</code> was already set, setting it a second time uses current relocated values. Rebase once per run, or restore the original base before recalculating.</p>
+<h2 id="18-build-primitives-deliberately">1.8 Build primitives deliberately<a class="headerlink" href="#18-build-primitives-deliberately" title="Permanent link">&para;</a></h2>
+<p>Classify every vulnerability by what it gives you:</p>
+<table>
+<thead>
+<tr>
+<th>Bug</th>
+<th>Common primitive</th>
+<th>Common escalation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Stack overflow</td>
+<td>Saved-RIP control</td>
+<td>ROP chain</td>
+</tr>
+<tr>
+<td>Format string</td>
+<td>Positional reads and <code>%n</code> writes</td>
+<td>PIE/libc leak, GOT/global overwrite</td>
+</tr>
+<tr>
+<td>Heap overflow</td>
+<td>Adjacent chunk metadata/data corruption</td>
+<td>Overlap, poisoned bin, forged size</td>
+</tr>
+<tr>
+<td>UAF</td>
+<td>Read/write/reallocate stale object</td>
+<td>Leak, vtable/function-pointer hijack, bin poisoning</td>
+</tr>
+<tr>
+<td>Double free</td>
+<td>Same chunk inserted twice</td>
+<td>Duplicate allocations or poisoned freelist</td>
+</tr>
+<tr>
+<td>OOB index</td>
+<td>Relative read/write</td>
+<td>Leak or corrupt a chosen neighboring object</td>
+</tr>
+<tr>
+<td>Uninitialized memory</td>
+<td>Disclosure or attacker-influenced stale data</td>
+<td>Pointer leak/type confusion</td>
+</tr>
+<tr>
+<td>Integer truncation/sign error</td>
+<td>Undersized allocation or excessive copy</td>
+<td>Overflow/OOB</td>
+</tr>
+</tbody>
+</table>
+<p>A reliable exploit often combines two bugs: a format-string leak followed by an overflow, or a UAF leak followed by a UAF write. Do not force a shell when printing a lab's success marker proves the same control-flow primitive more clearly.</p>
+<h2 id="19-local-versus-remote-runtime">1.9 Local versus remote runtime<a class="headerlink" href="#19-local-versus-remote-runtime" title="Permanent link">&para;</a></h2>
+<p>Local success with the wrong libc proves only gadget logic. Remote reliability requires matching:</p>
+<ul>
+<li>libc and dynamic loader (<code>ld-linux-x86-64.so.2</code>);</li>
+<li>architecture and endianness;</li>
+<li>protocol prompts and buffering;</li>
+<li>allocator version and tunables;</li>
+<li>seccomp policy and available files;</li>
+<li>connection lifecycle (fork, exec, timeout, one process per connection).</li>
+</ul>
+<p>Tools such as <code>pwninit</code> can patch a challenge to use a supplied loader/libc with <code>patchelf</code>. Keep an unmodified copy and record hashes. If no remote libc is supplied, identify it from several leaks using a libc database, then verify a second symbol's offset.</p>
+<p>Disable ASLR only inside your debugging session when useful:</p>
+<div class="highlight"><pre><span></span><code>set disable-randomization on
+</code></pre></div>
+
+<p>Some containers prohibit GDB from changing randomization. That is an environment limitation, not a reason to hardcode observed addresses into the exploit.</p>
+<h2 id="110-compact-glossary">1.10 Compact glossary<a class="headerlink" href="#110-compact-glossary" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Working definition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Primitive</td>
+<td>A capability derived from a bug, such as reading memory, writing memory, or controlling RIP</td>
+</tr>
+<tr>
+<td>Gadget</td>
+<td>A short existing instruction sequence, usually ending in <code>ret</code>, reused as one ROP step</td>
+</tr>
+<tr>
+<td>ROP</td>
+<td>Return-oriented programming: chaining gadgets and function calls through controlled stack words</td>
+</tr>
+<tr>
+<td>PIE</td>
+<td>Position-independent executable; the main binary loads at a randomized base under ASLR</td>
+</tr>
+<tr>
+<td>ASLR</td>
+<td>Address-space layout randomization for mappings such as the stack, heap, libc, and PIE</td>
+</tr>
+<tr>
+<td>NX</td>
+<td>Non-executable data pages; forces reuse of code unless another executable region is available</td>
+</tr>
+<tr>
+<td>Canary</td>
+<td>A per-process value checked before a protected function returns</td>
+</tr>
+<tr>
+<td>RELRO</td>
+<td>Relocation read-only hardening; full RELRO normally prevents later GOT writes</td>
+</tr>
+<tr>
+<td>PLT / GOT</td>
+<td>Dynamic-linking trampolines and their resolved function-pointer slots</td>
+</tr>
+<tr>
+<td>UAF</td>
+<td>Use-after-free: accessing an object through a stale pointer after its lifetime ends</td>
+</tr>
+<tr>
+<td>tcache</td>
+<td>glibc's per-thread cache of small freed chunks</td>
+</tr>
+<tr>
+<td>Safe-linking</td>
+<td>glibc's XOR-based protection for singly linked heap forward pointers</td>
+</tr>
+<tr>
+<td>ORW</td>
+<td>Open/read/write ROP used to disclose a file when a shell is unavailable</td>
+</tr>
+<tr>
+<td>SROP</td>
+<td>Sigreturn-oriented programming: restoring a forged register frame through <code>rt_sigreturn</code></td>
+</tr>
+</tbody>
+</table>
+<p>When a write-up uses an unfamiliar term, translate it into a concrete operation: which memory is accessed, which register changes, and what trusts that value next?</p></article>
+      <nav class="pager" aria-label="Adjacent pages"><a class="pager-link previous" href="index.html"><span>Previous</span><strong>Pwnology</strong></a><a class="pager-link next" href="stack.html"><span>Next</span><strong>Stack corruption &amp; ROP</strong></a></nav>
+      <footer class="page-footer">Authorized labs only · Linux x86-64 · Built as static HTML</footer>
+    </main>
+    <aside class="page-toc" aria-label="On this page">
+      <p>On this page</p>
+      <div class="toc">
+<ul>
+<li><a href="#11-the-machine-model-that-matters">1.1 The machine model that matters</a><ul>
+<li><a href="#sysv-function-call-abi">SysV function-call ABI</a></li>
+</ul>
+</li>
+<li><a href="#12-stack-frame-layout">1.2 Stack-frame layout</a></li>
+<li><a href="#13-elf-sections-plt-and-got">1.3 ELF, sections, PLT, and GOT</a></li>
+<li><a href="#14-mitigations-and-what-they-actually-stop">1.4 Mitigations and what they actually stop</a></li>
+<li><a href="#15-reconnaissance-workflow">1.5 Reconnaissance workflow</a></li>
+<li><a href="#16-find-overflow-offsets-with-cyclic-patterns">1.6 Find overflow offsets with cyclic patterns</a></li>
+<li><a href="#17-address-arithmetic">1.7 Address arithmetic</a></li>
+<li><a href="#18-build-primitives-deliberately">1.8 Build primitives deliberately</a></li>
+<li><a href="#19-local-versus-remote-runtime">1.9 Local versus remote runtime</a></li>
+<li><a href="#110-compact-glossary">1.10 Compact glossary</a></li>
+</ul>
+</div>
+
+    </aside>
+  </div>
+</body>
+</html>

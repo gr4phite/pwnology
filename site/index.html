@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Learn binary exploitation by building the primitive, understanding the layout, and running the exploit.">
+  <meta name="generator" content="site/build.py">
+  <title>Pwnology · Pwnology</title>
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem('pwn-theme');
+        const theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.dataset.theme = theme;
+      } catch { document.documentElement.dataset.theme = 'light'; }
+    })();
+  </script>
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="assets/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="index.html" aria-label="Pwnology home">
+      <span class="brand-mark" aria-hidden="true">&lt;*&gt;</span>
+      <span>pwn<span class="brand-accent">ology</span></span>
+    </a>
+    <span class="offline-badge"><span aria-hidden="true"></span> Offline-ready</span>
+    <button class="theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false" title="Toggle color theme">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.3A8.5 8.5 0 0 1 8.7 3.8 8.5 8.5 0 1 0 20.2 15.3Z"/></svg>
+      <span class="theme-label">Dark</span>
+    </button>
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">Browse</button>
+  </header>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar" aria-label="Tutorial navigation">
+      <label class="nav-filter-label" for="nav-filter">Find a page</label>
+      <input class="nav-filter" id="nav-filter" type="search" placeholder="Filter topics…" autocomplete="off">
+      <nav><section class="nav-group"><h2>Start here</h2><a class="nav-link active" href="index.html" aria-current="page"><span>Pwnology</span></a></section><section class="nav-group"><h2>Chapters</h2><a class="nav-link" href="foundations.html"><span>Binary foundations</span></a><a class="nav-link" href="stack.html"><span>Stack corruption &amp; ROP</span></a><a class="nav-link" href="format-string.html"><span>Format strings</span></a><a class="nav-link" href="heap.html"><span>Heap exploitation</span></a><a class="nav-link" href="advanced.html"><span>SROP &amp; seccomp</span></a></section><section class="nav-group"><h2>Practice</h2><a class="nav-link" href="workshop.html"><span>Interactive workshop</span></a></section><section class="nav-group"><h2>Field guides</h2><a class="nav-link" href="tips-tricks.html"><span>Practical tips &amp; tricks</span></a><a class="nav-link" href="x86-on-arm.html"><span>x86 pwn on ARM Linux</span></a></section><section class="nav-group"><h2>Reference</h2><a class="nav-link" href="pwntools.html"><span>Pwntools cheatsheet</span></a><a class="nav-link" href="pwndbg.html"><span>Pwndbg cheatsheet</span></a></section></nav>
+      <div class="sidebar-note"><strong>Learn by doing.</strong><br>Seven local labs. Every exploit asserted.</div>
+    </aside>
+    <main class="content" id="content">
+      <div class="page-meta">
+        <span>Start here</span>
+        <a class="markdown-source" href="https://github.com/gr4phite/pwnology/blob/main/README.md">View Markdown <span aria-hidden="true">↗</span></a>
+      </div>
+      <header class="page-header">
+        <h1>Pwnology</h1>
+        <p>Learn binary exploitation by building the primitive, understanding the layout, and running the exploit.</p>
+      </header>
+      <article class="markdown-body">
+<p><strong>Learn binary exploitation one primitive at a time.</strong></p>
+<p>Pwnology is a hands-on introduction to x86-64 CTF pwn, covering the stack ABI, ret2win, ret2libc, format strings, canaries, tcache, fastbins, safe-linking, and SROP. Every major technique has a vulnerable program and a complete pwntools solver.</p>
+<p>The goal is not to memorize payload recipes. It is to understand the machine state behind each exploit: what is corrupted, what the attacker controls, which addresses are known, and why the next instruction or allocator operation does something useful.</p>
+<h2 id="who-this-guide-is-for">Who this guide is for<a class="headerlink" href="#who-this-guide-is-for" title="Permanent link">&para;</a></h2>
+<p>No prior exploitation experience is required. Basic C, Python, and command-line familiarity will help. The early chapters explain the required assembly and ELF concepts as they become relevant; later chapters assume you have worked through the earlier labs.</p>
+<p>Each section follows the same loop:</p>
+<ol>
+<li>Understand the vulnerable code and the relevant ABI or allocator rule.</li>
+<li>Inspect the running program with pwndbg.</li>
+<li>Build a small exploit primitive, then turn it into a complete exploit.</li>
+<li>Run the solver and verify a specific success marker.</li>
+</ol>
+<blockquote>
+<p><strong>Scope and ethics:</strong> The included programs are intentionally vulnerable and designed for local study. Use these techniques only on systems you own, CTF challenges, or other environments where security testing is explicitly authorized.</p>
+</blockquote>
+<h2 id="requirements">Requirements<a class="headerlink" href="#requirements" title="Permanent link">&para;</a></h2>
+<ul>
+<li>An x86-64 Linux environment</li>
+<li>Python 3, GCC, Make, and GDB</li>
+<li><a href="https://github.com/pwndbg/pwndbg">pwndbg</a>, installed separately for your GDB setup</li>
+<li>Python packages from <code>requirements.txt</code>, including pwntools and the static-site build tools</li>
+</ul>
+<p>Optional but useful later: <code>patchelf</code>, <code>ROPgadget</code>, <code>seccomp-tools</code>, <code>pwninit</code>, and a libc database.</p>
+<h2 id="setup">Setup<a class="headerlink" href="#setup" title="Permanent link">&para;</a></h2>
+<p>Clone the repository, create a project-local virtual environment, and build the labs:</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/gr4phite/pwnology.git
+<span class="nb">cd</span><span class="w"> </span>pwnology
+python3<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>.venv
+<span class="nb">source</span><span class="w"> </span>.venv/bin/activate
+python3<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>requirements.txt
+make<span class="w"> </span>-C<span class="w"> </span>labs<span class="w"> </span>-j<span class="s2">&quot;</span><span class="k">$(</span>nproc<span class="k">)</span><span class="s2">&quot;</span>
+make<span class="w"> </span>-C<span class="w"> </span>labs<span class="w"> </span>check
+</code></pre></div>
+
+<p>The build warnings about overflowing stack buffers are intentional: they describe the vulnerabilities being studied. Compiled binaries are written to <code>labs/bin/</code>.</p>
+<p>Run the solvers in learning-path order:</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>labs/exploits/ret2win.py
+python3<span class="w"> </span>labs/exploits/ret2libc.py
+python3<span class="w"> </span>labs/exploits/format.py
+python3<span class="w"> </span>labs/exploits/canary.py
+python3<span class="w"> </span>labs/exploits/tcache.py
+python3<span class="w"> </span>labs/exploits/fastbin_dup.py
+python3<span class="w"> </span>labs/exploits/srop.py
+</code></pre></div>
+
+<p>Each successful exploit asserts a unique result: <code>RET2WIN_OK</code>, <code>RET2LIBC_OK</code>, <code>FORMAT_OK</code>, <code>CANARY_OK</code>, <code>TCACHE_OK</code>, <code>FASTBIN</code>, or <code>SROP_OK</code>.</p>
+<p>To try a solver against an authorized TCP lab service, use pwntools-style arguments:</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>labs/exploits/ret2win.py<span class="w"> </span>REMOTE<span class="w"> </span><span class="nv">HOST</span><span class="o">=</span><span class="m">127</span>.0.0.1<span class="w"> </span><span class="nv">PORT</span><span class="o">=</span><span class="m">9000</span>
+python3<span class="w"> </span>labs/exploits/ret2libc.py<span class="w"> </span>REMOTE<span class="w"> </span><span class="nv">HOST</span><span class="o">=</span><span class="m">127</span>.0.0.1<span class="w"> </span><span class="nv">PORT</span><span class="o">=</span><span class="m">9000</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="nv">LIBC</span><span class="o">=</span>/path/to/the/remote/libc.so.6
+</code></pre></div>
+
+<p>Use <code>GDB</code> to launch through <code>gdb.debug</code> and <code>LOG_LEVEL=debug</code> to inspect protocol traffic. The format and canary labs provide <code>OFFSET=</code> and <code>CANARY_POS=</code> overrides for compiler-dependent stack layouts. Run <code>make -C labs clean</code> to remove compiled artifacts.</p>
+<h2 id="try-the-interactive-workshop">Try the interactive workshop<a class="headerlink" href="#try-the-interactive-workshop" title="Permanent link">&para;</a></h2>
+<p>On x86-64 Linux with Python 3, GCC, and Make, start the solve-script workshop without cloning the repository:</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://gr4phite.github.io/pwnology/tutorial.sh<span class="w"> </span><span class="p">|</span><span class="w"> </span>bash
+</code></pre></div>
+
+<p>The self-contained bootstrap unpacks the tutorial into <code>~/.local/share/pwnology</code>, creates an isolated Python environment, builds the labs, and starts <code>tutorial.py</code>. It does not require sudo. Your solve scripts and progress remain in that directory between runs. Set <code>PWNOLOGY_HOME</code> to choose another location.</p>
+<p>For a noninteractive command such as listing lessons:</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://gr4phite.github.io/pwnology/tutorial.sh<span class="w"> </span><span class="p">|</span><span class="w"> </span>bash<span class="w"> </span>-s<span class="w"> </span>--<span class="w"> </span>list
+</code></pre></div>
+
+<p>Review <a href="tutorial.sh"><code>tutorial.sh</code></a> before executing it if you prefer not to pipe remote content directly into Bash. ARM users should follow the <a href="x86-on-arm.html">x86-on-ARM guide</a> instead of running the native bootstrap.</p>
+<p>If the repository is already cloned, activate <code>.venv</code> and run:</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>tutorial.py
+</code></pre></div>
+
+<p>The workshop creates editable starters in <code>work/</code>, provides hints, runs your scripts against the real binaries, and tracks completed lessons. See the <a href="workshop.html">interactive workshop guide</a> for command-line usage and the edit–run–inspect loop.</p>
+<h2 id="learning-path">Learning path<a class="headerlink" href="#learning-path" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Chapter</th>
+<th>What you learn</th>
+<th>Runnable labs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="foundations.html">1. Binary and exploitation foundations</a></td>
+<td>ELF layout, SysV ABI, stack frames, mitigations, reconnaissance, offset discovery</td>
+<td>All binaries; checksec and GDB</td>
+</tr>
+<tr>
+<td><a href="stack.html">2. Stack corruption and ROP</a></td>
+<td>ret2win, gadgets, ret2libc, PIE, canaries, ret2csu, pivots</td>
+<td><code>ret2win</code>, <code>ret2libc</code>, <code>canary</code></td>
+</tr>
+<tr>
+<td><a href="format-string.html">3. Format-string vulnerabilities</a></td>
+<td>Positional leaks, <code>%n</code> writes, arbitrary write, GOT overwrite</td>
+<td><code>format</code>, <code>canary</code> leak stage</td>
+</tr>
+<tr>
+<td><a href="heap.html">4. Heap exploitation</a></td>
+<td>Chunk metadata, UAF, double free, tcache dup/poisoning, safe-linking, fastbin dup, unsorted-bin leaks</td>
+<td><code>tcache</code>, <code>fastbin_dup</code></td>
+</tr>
+<tr>
+<td><a href="advanced.html">5. Advanced CTF techniques</a></td>
+<td>SROP, ORW under seccomp, ret2dlresolve, DynELF, reliability</td>
+<td><code>srop</code></td>
+</tr>
+<tr>
+<td><a href="workshop.html">6. Interactive workshop</a></td>
+<td>Write, test, and debug your own solve scripts</td>
+<td>Five guided exercises</td>
+</tr>
+<tr>
+<td><a href="tips-tricks.html">7. Practical tips and tricks</a></td>
+<td>Protocol traps, ROP reliability, heap arithmetic, remote debugging</td>
+<td>All labs</td>
+</tr>
+<tr>
+<td><a href="x86-on-arm.html">8. x86 pwn on ARM Linux</a></td>
+<td>QEMU user mode, amd64 containers, gdb-multiarch</td>
+<td>Static and dynamic targets</td>
+</tr>
+<tr>
+<td><a href="pwntools.html">Pwntools cheatsheet</a></td>
+<td>Tubes, ELF, ROP, packing, formats, frames, cores</td>
+<td>Copy-paste reference</td>
+</tr>
+<tr>
+<td><a href="pwndbg.html">Pwndbg cheatsheet</a></td>
+<td>Stack, PIE, libc, heap, core-file debugging</td>
+<td>Copy-paste reference</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-central-idea">The central idea<a class="headerlink" href="#the-central-idea" title="Permanent link">&para;</a></h2>
+<p>An exploit is a chain of <strong>primitives</strong>, not a magic payload:</p>
+<ol>
+<li><strong>Bug:</strong> overflow, UAF, OOB access, format string, integer error, or bad lifetime rule.</li>
+<li><strong>Primitive:</strong> leak memory, write memory, repeat an allocation, or redirect control flow.</li>
+<li><strong>Address knowledge:</strong> derive PIE, heap, stack, and libc bases from leaks or relative offsets.</li>
+<li><strong>Goal:</strong> call <code>win</code>, spawn a shell, read a flag with ORW, overwrite a hook/GOT entry, or forge allocator state.</li>
+</ol>
+<p>The mitigations determine which path is cheapest:</p>
+<table>
+<thead>
+<tr>
+<th>Observation</th>
+<th>First question</th>
+<th>Typical direction</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NX disabled</td>
+<td>Can injected bytes execute?</td>
+<td>Shellcode, if a writable/executable location is reachable</td>
+</tr>
+<tr>
+<td>No PIE</td>
+<td>Are binary gadgets and globals fixed?</td>
+<td>Direct <code>win</code>, PLT/GOT, <code>.bss</code> addresses</td>
+</tr>
+<tr>
+<td>PIE enabled</td>
+<td>Is there a code-pointer leak?</td>
+<td>Compute <code>pie_base = leak - symbol_offset</code></td>
+</tr>
+<tr>
+<td>No canary</td>
+<td>Can saved RIP be overwritten directly?</td>
+<td>ret2win/ROP</td>
+</tr>
+<tr>
+<td>Canary enabled</td>
+<td>Can it be leaked or brute-forced?</td>
+<td>Preserve canary, then ROP</td>
+</tr>
+<tr>
+<td>ASLR + libc imports</td>
+<td>Can a resolved GOT entry be leaked?</td>
+<td>ret2libc with the exact remote libc</td>
+</tr>
+<tr>
+<td>Partial RELRO</td>
+<td>Is the GOT writable?</td>
+<td>Format/arbitrary-write GOT overwrite</td>
+</tr>
+<tr>
+<td>Full RELRO</td>
+<td>Is GOT still writable after relocation?</td>
+<td>No; choose a different target</td>
+</tr>
+<tr>
+<td>glibc ≥ 2.32</td>
+<td>Are heap forward pointers safe-linked?</td>
+<td>Leak <code>chunk &gt;&gt; 12</code>, then encode the forged <code>fd</code></td>
+</tr>
+<tr>
+<td>seccomp</td>
+<td>Is <code>execve</code> allowed?</td>
+<td>If not, use open/read/write (ORW)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="reconnaissance-checklist">Reconnaissance checklist<a class="headerlink" href="#reconnaissance-checklist" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>file<span class="w"> </span>challenge
+pwn<span class="w"> </span>checksec<span class="w"> </span>challenge
+ldd<span class="w"> </span>challenge
+readelf<span class="w"> </span>-hW<span class="w"> </span>challenge
+readelf<span class="w"> </span>-lW<span class="w"> </span>challenge
+readelf<span class="w"> </span>-rW<span class="w"> </span>challenge
+objdump<span class="w"> </span>-d<span class="w"> </span>-M<span class="w"> </span>intel<span class="w"> </span>challenge
+strings<span class="w"> </span>-a<span class="w"> </span>-t<span class="w"> </span>x<span class="w"> </span>challenge
+</code></pre></div>
+
+<p>Then answer:</p>
+<ul>
+<li>Architecture, bitness, endianness, static/dynamic linking?</li>
+<li>Which mitigations are actually present? Do not infer them from filenames.</li>
+<li>Input lengths and lifetime rules: where can data be read, printed, edited, or freed?</li>
+<li>Which useful symbols/imports exist: <code>win</code>, <code>system</code>, <code>read</code>, <code>puts</code>, <code>printf</code>, <code>environ</code>?</li>
+<li>What is the remote libc and loader? Match both when possible.</li>
+<li>Does the service fork? A fork-per-connection model can make canary/ASLR brute force feasible because the child inherits the parent's values.</li>
+</ul>
+<h2 id="version-policy">Version policy<a class="headerlink" href="#version-policy" title="Permanent link">&para;</a></h2>
+<p>Allocator attacks are <strong>allocator-version attacks</strong>, not generic C tricks:</p>
+<ul>
+<li>tcache was introduced in glibc 2.26; safe-linking arrived in 2.32.</li>
+<li>The classic unprotected tcache double-free and fastbin examples describe older glibc. Newer releases add key checks, safe-linking, alignment checks, and other consistency checks.</li>
+<li>The <code>tcache</code> lab demonstrates safe-linking-aware poisoning on modern glibc. It deliberately leaks the heap key and uses a fixed two-chunk layout.</li>
+<li>The <code>fastbin_dup</code> solver uses an <code>A → B → A</code> free pattern. Its default path fills tcache and uses <code>calloc</code>; <code>LEGACY</code> selects the old no-tcache sequence.</li>
+<li>Never copy a <code>main_arena</code>, hook, one-gadget, or unsorted-bin delta from a tutorial into an unknown libc. Derive it from the target's exact file.</li>
+</ul>
+<h2 id="repository-layout">Repository layout<a class="headerlink" href="#repository-layout" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>.
+├── docs/                 # Numbered tutorial chapters and platform guides
+├── cheatsheets/          # Pwntools and pwndbg quick references
+├── labs/
+│   ├── Makefile          # Reproducible mitigation/build flags
+│   ├── src/              # Intentionally vulnerable C and assembly
+│   └── exploits/         # End-to-end solvers with assertions
+├── site/                 # Generated static HTML, local assets, and builder
+├── tutorial.py           # Interactive solve-script workshop
+├── tutorial.sh           # Generated, self-contained curlable bootstrap
+├── CONTRIBUTING.md       # Development setup, build, and verification
+├── AGENTS.md             # Maintenance guidance for coding agents
+└── LICENSE               # MIT license
+</code></pre></div>
+
+<p>The lab binaries are non-PIE where a fixed address is part of the lesson. Real challenges often add PIE, full RELRO, newer glibc, stripped symbols, and seccomp; the chapters explain how those constraints change the exploit.</p>
+<h2 id="suggested-exercises">Suggested exercises<a class="headerlink" href="#suggested-exercises" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Change a stack lab's buffer size, rebuild it, and derive the new saved-RIP offset from disassembly instead of editing the old number blindly.</li>
+<li>Step through the tcache lab at each free and allocation in pwndbg. Record the encoded pointer, position key, and decoded next chunk.</li>
+<li>Re-run a stack exploit with <code>LOG_LEVEL=debug</code> and identify every protocol boundary. Then make the input staging more deterministic.</li>
+<li>On an ARM host, reproduce the static SROP lab under QEMU and connect with <code>gdb-multiarch</code> using the platform guide.</li>
+</ul>
+<h2 id="build-the-static-site">Build the static site<a class="headerlink" href="#build-the-static-site" title="Permanent link">&para;</a></h2>
+<p>With the project virtual environment active, regenerate every HTML page and both copies of the bootstrap:</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>site/build.py
+</code></pre></div>
+
+<p>Open <code>site/index.html</code> directly or serve <code>site/</code> with any static HTTP server. No JavaScript packages, external assets, application server, or database are required. The generated site works through <code>file://</code>, includes a <code>.nojekyll</code> marker, and contains <code>tutorial.sh</code> for the curlable workshop.</p>
+<h2 id="publish-on-github-pages">Publish on GitHub Pages<a class="headerlink" href="#publish-on-github-pages" title="Permanent link">&para;</a></h2>
+<p>The included workflow at <code>.github/workflows/pages.yml</code> builds and deploys <code>site/</code> on pushes to <code>main</code>. After pushing to GitHub, select <strong>Settings → Pages → Source → GitHub Actions</strong> if Pages is not already configured.</p>
+<p>The expected public URLs are:</p>
+<ul>
+<li>Tutorial: <a href="https://gr4phite.github.io/pwnology/">https://gr4phite.github.io/pwnology/</a></li>
+<li>Bootstrap: <a href="https://gr4phite.github.io/pwnology/tutorial.sh">https://gr4phite.github.io/pwnology/tutorial.sh</a></li>
+</ul>
+<p>All internal page and asset URLs are relative, so the site works below a repository subpath. “View Markdown” links point to the corresponding public source files on GitHub.</p>
+<h2 id="contributing">Contributing<a class="headerlink" href="#contributing" title="Permanent link">&para;</a></h2>
+<p>See <a href="https://github.com/gr4phite/pwnology/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> for development setup, build commands, verification, documentation conventions, and lab requirements. <a href="https://github.com/gr4phite/pwnology/blob/main/AGENTS.md">AGENTS.md</a> documents the project invariants for coding agents.</p>
+<p>Focused corrections and improvements are welcome. Keep examples reproducible: document mitigations and runtime versions, avoid unexplained hardcoded addresses, and make lab solvers assert a target-visible result. For allocator changes, test against the exact glibc being discussed rather than assuming behavior transfers between versions.</p>
+<h2 id="license">License<a class="headerlink" href="#license" title="Permanent link">&para;</a></h2>
+<p>Pwnology is available under the <a href="https://github.com/gr4phite/pwnology/blob/main/LICENSE">MIT License</a>. The intentionally vulnerable labs are for authorized education and CTF practice only.</p></article>
+      <nav class="pager" aria-label="Adjacent pages"><span></span><a class="pager-link next" href="foundations.html"><span>Next</span><strong>Binary foundations</strong></a></nav>
+      <footer class="page-footer">Authorized labs only · Linux x86-64 · Built as static HTML</footer>
+    </main>
+    <aside class="page-toc" aria-label="On this page" hidden>
+      <p>On this page</p>
+      
+    </aside>
+  </div>
+</body>
+</html>

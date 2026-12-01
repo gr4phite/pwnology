@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Debug payloads, protocols, addresses, heap state, and remote-runtime mismatches methodically.">
+  <meta name="generator" content="site/build.py">
+  <title>Practical tips &amp; tricks · Pwnology</title>
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem('pwn-theme');
+        const theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.dataset.theme = theme;
+      } catch { document.documentElement.dataset.theme = 'light'; }
+    })();
+  </script>
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="assets/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="index.html" aria-label="Pwnology home">
+      <span class="brand-mark" aria-hidden="true">&lt;*&gt;</span>
+      <span>pwn<span class="brand-accent">ology</span></span>
+    </a>
+    <span class="offline-badge"><span aria-hidden="true"></span> Offline-ready</span>
+    <button class="theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false" title="Toggle color theme">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.3A8.5 8.5 0 0 1 8.7 3.8 8.5 8.5 0 1 0 20.2 15.3Z"/></svg>
+      <span class="theme-label">Dark</span>
+    </button>
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">Browse</button>
+  </header>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar" aria-label="Tutorial navigation">
+      <label class="nav-filter-label" for="nav-filter">Find a page</label>
+      <input class="nav-filter" id="nav-filter" type="search" placeholder="Filter topics…" autocomplete="off">
+      <nav><section class="nav-group"><h2>Start here</h2><a class="nav-link" href="index.html"><span>Pwnology</span></a></section><section class="nav-group"><h2>Chapters</h2><a class="nav-link" href="foundations.html"><span>Binary foundations</span></a><a class="nav-link" href="stack.html"><span>Stack corruption &amp; ROP</span></a><a class="nav-link" href="format-string.html"><span>Format strings</span></a><a class="nav-link" href="heap.html"><span>Heap exploitation</span></a><a class="nav-link" href="advanced.html"><span>SROP &amp; seccomp</span></a></section><section class="nav-group"><h2>Practice</h2><a class="nav-link" href="workshop.html"><span>Interactive workshop</span></a></section><section class="nav-group"><h2>Field guides</h2><a class="nav-link active" href="tips-tricks.html" aria-current="page"><span>Practical tips &amp; tricks</span></a><a class="nav-link" href="x86-on-arm.html"><span>x86 pwn on ARM Linux</span></a></section><section class="nav-group"><h2>Reference</h2><a class="nav-link" href="pwntools.html"><span>Pwntools cheatsheet</span></a><a class="nav-link" href="pwndbg.html"><span>Pwndbg cheatsheet</span></a></section></nav>
+      <div class="sidebar-note"><strong>Learn by doing.</strong><br>Seven local labs. Every exploit asserted.</div>
+    </aside>
+    <main class="content" id="content">
+      <div class="page-meta">
+        <span>Field guide</span>
+        <a class="markdown-source" href="https://github.com/gr4phite/pwnology/blob/main/docs/07-tips-tricks.md">View Markdown <span aria-hidden="true">↗</span></a>
+      </div>
+      <header class="page-header">
+        <h1>Practical tips &amp; tricks</h1>
+        <p>Debug payloads, protocols, addresses, heap state, and remote-runtime mismatches methodically.</p>
+      </header>
+      <article class="markdown-body">
+<p>These are the small details that commonly decide whether an exploit works. Use this chapter as a debugging companion rather than a list of payload recipes.</p>
+<h2 id="reduce-the-problem">Reduce the problem<a class="headerlink" href="#reduce-the-problem" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Prove the smallest primitive first. If a ROP chain fails, test whether saved RIP reaches its first gadget before debugging the final syscall.</li>
+<li>Keep a known-good payload. After every change, record whether you changed an offset, address, protocol step, or runtime.</li>
+<li>Prefer a marker such as <code>echo PWNED</code> over an interactive shell during development. It gives scripts a deterministic success condition.</li>
+<li>Use the supplied challenge files. A different libc, loader, compiler, or allocator can invalidate otherwise correct offsets.</li>
+</ul>
+<h2 id="input-and-output-traps">Input and output traps<a class="headerlink" href="#input-and-output-traps" title="Permanent link">&para;</a></h2>
+<h3 id="newlines-are-bytes-too">Newlines are bytes too<a class="headerlink" href="#newlines-are-bytes-too" title="Permanent link">&para;</a></h3>
+<p><code>sendline</code> appends <code>0x0a</code>. That is correct for line-based input but may corrupt an exact-length binary write. Use:</p>
+<div class="highlight"><pre><span></span><code><span class="n">io</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>                  <span class="c1"># Exact bytes</span>
+<span class="n">io</span><span class="o">.</span><span class="n">sendlineafter</span><span class="p">(</span><span class="sa">b</span><span class="s1">&#39;name: &#39;</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>  <span class="c1"># Line-oriented prompt</span>
+<span class="n">io</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>                  <span class="c1"># Raw fixed-length menu data</span>
+</code></pre></div>
+
+<p>Conversely, a single <code>read</code> may return less than requested. Do not assume one <code>send</code> equals one target <code>read</code>; synchronize on prompts or introduce an application-level stage marker.</p>
+<h3 id="binary-data-is-not-text">Binary data is not text<a class="headerlink" href="#binary-data-is-not-text" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="n">raw</span> <span class="o">=</span> <span class="n">io</span><span class="o">.</span><span class="n">recvn</span><span class="p">(</span><span class="mi">8</span><span class="p">)</span>
+<span class="n">address</span> <span class="o">=</span> <span class="n">u64</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>
+
+<span class="n">text</span> <span class="o">=</span> <span class="n">io</span><span class="o">.</span><span class="n">recvline</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+<span class="n">address</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="mi">16</span><span class="p">)</span>
+</code></pre></div>
+
+<p>Do not UTF-8-decode pointer bytes. If a C-string leak is short, zero-extend only after understanding why it stopped:</p>
+<div class="highlight"><pre><span></span><code><span class="n">puts</span> <span class="o">=</span> <span class="n">u64</span><span class="p">(</span><span class="n">io</span><span class="o">.</span><span class="n">recvline</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">ljust</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="sa">b</span><span class="s1">&#39;</span><span class="se">\0</span><span class="s1">&#39;</span><span class="p">))</span>
+</code></pre></div>
+
+<h3 id="bad-bytes-depend-on-the-input-function">Bad bytes depend on the input function<a class="headerlink" href="#bad-bytes-depend-on-the-input-function" title="Permanent link">&para;</a></h3>
+<p>A NUL is not universally a bad byte. <code>read</code> accepts it; string operations may stop there. A newline matters to <code>fgets</code> and line-oriented protocols, not to a fixed-size binary read. Identify the actual parser before building a bad-character list.</p>
+<h2 id="stack-and-rop-reliability">Stack and ROP reliability<a class="headerlink" href="#stack-and-rop-reliability" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Recalculate offsets after changing compiler flags, source, architecture, or optimization. <code>-O2</code> can remove frame pointers and rearrange locals.</li>
+<li>A crash at <code>ret</code> with a noncanonical stack value often means saved RIP was overwritten correctly but contains the wrong address. On amd64, <code>RIP</code> may still point to <code>ret</code>.</li>
+<li>If a valid libc function crashes at <code>movaps</code>, inspect <code>RSP % 16</code>. One plain <code>ret</code> changes alignment by eight bytes.</li>
+<li>Build <code>ROP(libc)</code> <strong>after</strong> setting <code>libc.address</code>, or gadgets may retain the wrong base.</li>
+<li>Give <code>system</code> a continuation. Returning into whatever follows the chain can turn a successful exploit into a misleading segfault.</li>
+<li>Do not assume file descriptor 3 is the flag. Sockets, loaders, and service wrappers can change available descriptors.</li>
+</ul>
+<p>Useful register check at a call or syscall:</p>
+<div class="highlight"><pre><span></span><code>info registers rax rdi rsi rdx rsp rip
+x/8gx $rsp
+x/i $rip
+</code></pre></div>
+
+<h2 id="leaks-and-bases">Leaks and bases<a class="headerlink" href="#leaks-and-bases" title="Permanent link">&para;</a></h2>
+<p>Use identities, not copied addresses:</p>
+<div class="highlight"><pre><span></span><code>PIE base  = leaked known code address - its ELF RVA
+libc base = leaked known libc address - its symbol offset in that exact libc
+</code></pre></div>
+
+<p>Sanity-check results:</p>
+<ul>
+<li>Is the base page-aligned?</li>
+<li>Does it fall inside the expected <code>vmmap</code> mapping?</li>
+<li>Does a second symbol leak produce the same base?</li>
+<li>Does <code>x/i</code> at a computed function address decode sensible instructions?</li>
+</ul>
+<p>A page-aligned base is necessary in normal ELF mappings but not proof that the libc is correct.</p>
+<p>For a PIE partial overwrite, changing only low bytes preserves randomized high bytes. Whether this works depends on the source/destination distance and which bits are randomized; calculate the reachable range instead of assuming “one byte always works.”</p>
+<h2 id="heap-reliability">Heap reliability<a class="headerlink" href="#heap-reliability" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Record <code>request size</code>, <code>chunk size</code>, <code>bin</code>, <code>bin count</code>, and <code>glibc version</code> separately.</li>
+<li>Draw the heap after every allocation and free. Most heap exploit bugs are stale assumptions about the current list.</li>
+<li>Tcache normally holds seven entries per size class by default, but tunables and versions matter.</li>
+<li>A large allocation may use <code>mmap</code> instead of the main heap; it will not produce the expected unsorted-bin state.</li>
+<li>On safe-linking, distinguish the encoded stored pointer, decoded target, and the key derived from the <code>fd</code> field's position.</li>
+<li>A poisoned <code>fd</code> is not enough if the tcache count is zero or the forged target fails alignment/size checks.</li>
+</ul>
+<p>Minimal safe-linking check:</p>
+<div class="highlight"><pre><span></span><code>stored = target ^ (fd_field_address &gt;&gt; 12)
+decoded = stored ^ (fd_field_address &gt;&gt; 12)
+assert decoded == target
+</code></pre></div>
+
+<p>Use pwndbg's bin view to cross-check the arithmetic, but expect corrupt metadata to confuse visualizers.</p>
+<h2 id="match-a-challenge-libc-locally">Match a challenge libc locally<a class="headerlink" href="#match-a-challenge-libc-locally" title="Permanent link">&para;</a></h2>
+<p>When a challenge ships <code>libc.so.6</code> and a loader, keep the original binary and work on a copy. <code>pwninit</code> can automate common <code>patchelf</code> setup. Verify the result with:</p>
+<div class="highlight"><pre><span></span><code>ldd<span class="w"> </span>./challenge_patched
+pwn<span class="w"> </span>checksec<span class="w"> </span>./challenge_patched
+</code></pre></div>
+
+<p>Do not use <code>LD_PRELOAD</code> blindly across incompatible libc/loader combinations. A supplied loader invoked explicitly is often more faithful:</p>
+<div class="highlight"><pre><span></span><code>/path/to/ld-linux-x86-64.so.2<span class="w"> </span>--library-path<span class="w"> </span>/path/to/libs<span class="w"> </span>./challenge
+</code></pre></div>
+
+<p>Record Build IDs when available. A filename such as <code>libc-2.31.so</code> is weaker evidence than the actual ELF build identity.</p>
+<h2 id="debug-crashes-efficiently">Debug crashes efficiently<a class="headerlink" href="#debug-crashes-efficiently" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>set pagination off
+set disassembly-flavor intel
+run
+bt
+info registers
+x/i $rip
+x/16gx $rsp
+vmmap
+</code></pre></div>
+
+<p>For a repeating service input, put it in a file and use <code>run &lt; input.bin</code>. For scripted observation, use breakpoint <code>commands</code> to print registers and continue. For a core, use the exact matching executable and libraries.</p>
+<p>Use <code>strace</code> when the exploit's logic is right but syscall behavior is unclear:</p>
+<div class="highlight"><pre><span></span><code>strace<span class="w"> </span>-f<span class="w"> </span>-o<span class="w"> </span>/tmp/challenge.strace<span class="w"> </span>./challenge<span class="w"> </span>&lt;<span class="w"> </span>input.bin
+</code></pre></div>
+
+<p>Check whether <code>execve</code> was blocked, <code>open</code> returned ENOENT, or the target exited before reading the next stage. Avoid treating syscall traces as a substitute for source-level reasoning.</p>
+<h2 id="remote-differences-worth-testing">Remote differences worth testing<a class="headerlink" href="#remote-differences-worth-testing" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Prompt bytes, buffering, TLS, and socket half-close behavior</li>
+<li>Exact libc and loader</li>
+<li>Working directory and flag path</li>
+<li>Fork versus exec process model</li>
+<li>Resource limits and connection timeouts</li>
+<li>Seccomp and available file descriptors</li>
+<li>Whether crashes produce output or only EOF</li>
+</ul>
+<p>Keep local and remote startup in one <code>start()</code> function. The exploit stages should consume a tube and remain identical.</p>
+<h2 id="when-stuck">When stuck<a class="headerlink" href="#when-stuck" title="Permanent link">&para;</a></h2>
+<p>Explain the exploit aloud in one sentence per stage:</p>
+<div class="highlight"><pre><span></span><code>The overflow controls RIP.
+The first chain leaks puts and returns to vuln.
+The leak identifies libc.
+The second chain sets RDI to /bin/sh and calls system.
+</code></pre></div>
+
+<p>The stage you cannot explain is usually the stage to inspect next.</p></article>
+      <nav class="pager" aria-label="Adjacent pages"><a class="pager-link previous" href="workshop.html"><span>Previous</span><strong>Interactive workshop</strong></a><a class="pager-link next" href="x86-on-arm.html"><span>Next</span><strong>x86 pwn on ARM Linux</strong></a></nav>
+      <footer class="page-footer">Authorized labs only · Linux x86-64 · Built as static HTML</footer>
+    </main>
+    <aside class="page-toc" aria-label="On this page">
+      <p>On this page</p>
+      <div class="toc">
+<ul>
+<li><a href="#reduce-the-problem">Reduce the problem</a></li>
+<li><a href="#input-and-output-traps">Input and output traps</a><ul>
+<li><a href="#newlines-are-bytes-too">Newlines are bytes too</a></li>
+<li><a href="#binary-data-is-not-text">Binary data is not text</a></li>
+<li><a href="#bad-bytes-depend-on-the-input-function">Bad bytes depend on the input function</a></li>
+</ul>
+</li>
+<li><a href="#stack-and-rop-reliability">Stack and ROP reliability</a></li>
+<li><a href="#leaks-and-bases">Leaks and bases</a></li>
+<li><a href="#heap-reliability">Heap reliability</a></li>
+<li><a href="#match-a-challenge-libc-locally">Match a challenge libc locally</a></li>
+<li><a href="#debug-crashes-efficiently">Debug crashes efficiently</a></li>
+<li><a href="#remote-differences-worth-testing">Remote differences worth testing</a></li>
+<li><a href="#when-stuck">When stuck</a></li>
+</ul>
+</div>
+
+    </aside>
+  </div>
+</body>
+</html>

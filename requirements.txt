@@ -1,0 +1,2 @@
+pwntools>=4.12,<5
+-r site/requirements.txt

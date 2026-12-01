@@ -1,0 +1,15 @@
+# Compiled lab artifacts
+labs/bin/
+labs/core
+labs/core.*
+labs/*.core
+
+# Python environments and caches
+.venv/
+work/
+__pycache__/
+*.py[cod]
+
+# Local logs and debugger history
+*.log
+.gdb_history

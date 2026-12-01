@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Run and debug x86 CTF targets from an ARM host using QEMU, containers, and gdb-multiarch.">
+  <meta name="generator" content="site/build.py">
+  <title>x86 pwn on ARM Linux · Pwnology</title>
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem('pwn-theme');
+        const theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.dataset.theme = theme;
+      } catch { document.documentElement.dataset.theme = 'light'; }
+    })();
+  </script>
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="assets/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="index.html" aria-label="Pwnology home">
+      <span class="brand-mark" aria-hidden="true">&lt;*&gt;</span>
+      <span>pwn<span class="brand-accent">ology</span></span>
+    </a>
+    <span class="offline-badge"><span aria-hidden="true"></span> Offline-ready</span>
+    <button class="theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false" title="Toggle color theme">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.3A8.5 8.5 0 0 1 8.7 3.8 8.5 8.5 0 1 0 20.2 15.3Z"/></svg>
+      <span class="theme-label">Dark</span>
+    </button>
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">Browse</button>
+  </header>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar" aria-label="Tutorial navigation">
+      <label class="nav-filter-label" for="nav-filter">Find a page</label>
+      <input class="nav-filter" id="nav-filter" type="search" placeholder="Filter topics…" autocomplete="off">
+      <nav><section class="nav-group"><h2>Start here</h2><a class="nav-link" href="index.html"><span>Pwnology</span></a></section><section class="nav-group"><h2>Chapters</h2><a class="nav-link" href="foundations.html"><span>Binary foundations</span></a><a class="nav-link" href="stack.html"><span>Stack corruption &amp; ROP</span></a><a class="nav-link" href="format-string.html"><span>Format strings</span></a><a class="nav-link" href="heap.html"><span>Heap exploitation</span></a><a class="nav-link" href="advanced.html"><span>SROP &amp; seccomp</span></a></section><section class="nav-group"><h2>Practice</h2><a class="nav-link" href="workshop.html"><span>Interactive workshop</span></a></section><section class="nav-group"><h2>Field guides</h2><a class="nav-link" href="tips-tricks.html"><span>Practical tips &amp; tricks</span></a><a class="nav-link active" href="x86-on-arm.html" aria-current="page"><span>x86 pwn on ARM Linux</span></a></section><section class="nav-group"><h2>Reference</h2><a class="nav-link" href="pwntools.html"><span>Pwntools cheatsheet</span></a><a class="nav-link" href="pwndbg.html"><span>Pwndbg cheatsheet</span></a></section></nav>
+      <div class="sidebar-note"><strong>Learn by doing.</strong><br>Seven local labs. Every exploit asserted.</div>
+    </aside>
+    <main class="content" id="content">
+      <div class="page-meta">
+        <span>Platform guide</span>
+        <a class="markdown-source" href="https://github.com/gr4phite/pwnology/blob/main/docs/08-x86-on-arm.md">View Markdown <span aria-hidden="true">↗</span></a>
+      </div>
+      <header class="page-header">
+        <h1>x86 pwn on ARM Linux</h1>
+        <p>Run and debug x86 CTF targets from an ARM host using QEMU, containers, and gdb-multiarch.</p>
+      </header>
+      <article class="markdown-body">
+<p>An ARM Linux host cannot execute x86 machine code directly. The exploit concepts stay the same, but you need an x86 execution environment and a debugger that understands the target architecture.</p>
+<p>The two practical options are:</p>
+<ol>
+<li><strong>QEMU user mode:</strong> run one x86 or x86-64 binary directly under emulation.</li>
+<li><strong>An amd64 container or VM:</strong> create a more complete x86 userspace, usually backed by QEMU/binfmt on an ARM host.</li>
+</ol>
+<p>For CTF work, containers are convenient for matching a distro; QEMU user mode is convenient for quick local execution and debugging.</p>
+<h2 id="identify-both-architectures">Identify both architectures<a class="headerlink" href="#identify-both-architectures" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>uname<span class="w"> </span>-m<span class="w">                 </span><span class="c1"># Host: commonly aarch64 on 64-bit ARM</span>
+file<span class="w"> </span>./challenge<span class="w">         </span><span class="c1"># Target: x86-64 or Intel 80386</span>
+pwn<span class="w"> </span>checksec<span class="w"> </span>./challenge<span class="w"> </span><span class="c1"># Analyze the ELF without executing it</span>
+</code></pre></div>
+
+<p>Pwntools, <code>readelf</code>, <code>objdump</code>, <code>strings</code>, and most static analysis work on ARM because they read the x86 file as data. The architecture-specific work begins when you run or debug it.</p>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>User-mode emulator</th>
+<th>Docker platform</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>64-bit x86 ELF</td>
+<td><code>qemu-x86_64</code></td>
+<td><code>linux/amd64</code></td>
+</tr>
+<tr>
+<td>32-bit x86 ELF</td>
+<td><code>qemu-i386</code></td>
+<td><code>linux/386</code></td>
+</tr>
+</tbody>
+</table>
+<p>Do not set pwntools to your ARM host architecture. Set it from the target ELF:</p>
+<div class="highlight"><pre><span></span><code><span class="n">context</span><span class="o">.</span><span class="n">binary</span> <span class="o">=</span> <span class="n">elf</span> <span class="o">=</span> <span class="n">ELF</span><span class="p">(</span><span class="s1">&#39;./challenge&#39;</span><span class="p">,</span> <span class="n">checksec</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="k">assert</span> <span class="n">elf</span><span class="o">.</span><span class="n">arch</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">&#39;amd64&#39;</span><span class="p">,</span> <span class="s1">&#39;i386&#39;</span><span class="p">)</span>
+</code></pre></div>
+
+<p>Gadgets, calling conventions, packing width, and libc offsets all belong to the <strong>target</strong> architecture.</p>
+<h2 id="option-1-qemu-user-mode">Option 1: QEMU user mode<a class="headerlink" href="#option-1-qemu-user-mode" title="Permanent link">&para;</a></h2>
+<p>Install your distribution's QEMU user packages. On Debian/Ubuntu, the common package split is:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>qemu-user<span class="w"> </span>qemu-user-static<span class="w"> </span>binfmt-support<span class="w"> </span>gdb-multiarch
+</code></pre></div>
+
+<p>Package names differ on other distributions. You want the <code>qemu-x86_64</code> and/or <code>qemu-i386</code> executables plus multiarchitecture GDB support.</p>
+<h3 id="static-target">Static target<a class="headerlink" href="#static-target" title="Permanent link">&para;</a></h3>
+<p>A static x86-64 binary needs no x86 shared-library sysroot:</p>
+<div class="highlight"><pre><span></span><code>qemu-x86_64<span class="w"> </span>./challenge_static
+</code></pre></div>
+
+<p>The included <code>labs/bin/srop</code> example is static:</p>
+<div class="highlight"><pre><span></span><code>qemu-x86_64<span class="w"> </span>labs/bin/srop<span class="w"> </span>&lt;<span class="w"> </span>payload.bin
+</code></pre></div>
+
+<h3 id="dynamic-target">Dynamic target<a class="headerlink" href="#dynamic-target" title="Permanent link">&para;</a></h3>
+<p>A dynamic x86 binary needs its x86 loader and libraries. Assuming an extracted x86-64 root filesystem at <code>/opt/x86_64-rootfs</code>:</p>
+<div class="highlight"><pre><span></span><code>qemu-x86_64<span class="w"> </span>-L<span class="w"> </span>/opt/x86_64-rootfs<span class="w"> </span>./challenge
+</code></pre></div>
+
+<p><code>-L</code> selects the ELF interpreter prefix. It does not turn ARM libraries into x86 libraries; the sysroot must contain the target's x86 loader and libc.</p>
+<p>For a challenge-supplied loader and libc, an explicit loader invocation may avoid a full rootfs:</p>
+<div class="highlight"><pre><span></span><code>qemu-x86_64<span class="w"> </span>/path/to/x86-libs/ld-linux-x86-64.so.2<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--library-path<span class="w"> </span>/path/to/x86-libs<span class="w"> </span>./challenge
+</code></pre></div>
+
+<p>Check that paths inside the binary and loader configuration actually resolve. <code>qemu-x86_64 -strace ...</code> can reveal failed file opens and syscall behavior.</p>
+<h3 id="use-qemu-from-pwntools">Use QEMU from pwntools<a class="headerlink" href="#use-qemu-from-pwntools" title="Permanent link">&para;</a></h3>
+<p>Change process startup, not the exploit's architecture or payload:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pwn</span><span class="w"> </span><span class="kn">import</span> <span class="o">*</span>
+
+<span class="n">context</span><span class="o">.</span><span class="n">binary</span> <span class="o">=</span> <span class="n">elf</span> <span class="o">=</span> <span class="n">ELF</span><span class="p">(</span><span class="s1">&#39;./challenge&#39;</span><span class="p">,</span> <span class="n">checksec</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">io</span> <span class="o">=</span> <span class="n">process</span><span class="p">([</span>
+    <span class="s1">&#39;qemu-x86_64&#39;</span><span class="p">,</span>
+    <span class="s1">&#39;-L&#39;</span><span class="p">,</span> <span class="s1">&#39;/opt/x86_64-rootfs&#39;</span><span class="p">,</span>
+    <span class="n">elf</span><span class="o">.</span><span class="n">path</span><span class="p">,</span>
+<span class="p">])</span>
+
+<span class="c1"># The remaining tube, ROP, leak, and packing code is unchanged.</span>
+</code></pre></div>
+
+<p>For a 32-bit target, use <code>qemu-i386</code> and the matching 32-bit sysroot. Keep <code>process(elf.path)</code> as a separate local-native branch so the same exploit can run in an x86 container or on the remote service.</p>
+<h2 id="debug-with-qemu-and-gdb-multiarch">Debug with QEMU and gdb-multiarch<a class="headerlink" href="#debug-with-qemu-and-gdb-multiarch" title="Permanent link">&para;</a></h2>
+<p>QEMU's <code>-g PORT</code> option waits for a GDB remote connection before starting the target:</p>
+<div class="highlight"><pre><span></span><code>qemu-x86_64<span class="w"> </span>-g<span class="w"> </span><span class="m">1234</span><span class="w"> </span>-L<span class="w"> </span>/opt/x86_64-rootfs<span class="w"> </span>./challenge
+</code></pre></div>
+
+<p>In another terminal:</p>
+<div class="highlight"><pre><span></span><code>gdb-multiarch -q ./challenge
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>set disassembly-flavor intel
+set pagination off
+target remote 127.0.0.1:1234
+break main
+continue
+</code></pre></div>
+
+<p><code>target remote</code> attaches to an already launched, stopped process. Use <code>continue</code>, not <code>run</code>. Once connected, normal register, stack, disassembly, and breakpoint workflows apply. Pwndbg loaded into <code>gdb-multiarch</code> can provide its context views; architecture-specific or heap features still depend on the target runtime and available symbols.</p>
+<p>For the static SROP lab:</p>
+<div class="highlight"><pre><span></span><code>qemu-x86_64<span class="w"> </span>-g<span class="w"> </span><span class="m">1234</span><span class="w"> </span>labs/bin/srop
+</code></pre></div>
+
+<p>Then connect <code>gdb-multiarch labs/bin/srop</code> to port 1234 and break on <code>vuln</code> or <code>syscall_ret</code>.</p>
+<h3 id="debugging-caveats">Debugging caveats<a class="headerlink" href="#debugging-caveats" title="Permanent link">&para;</a></h3>
+<ul>
+<li>QEMU user emulation is not a full x86 kernel. Syscall, seccomp, ptrace, and <code>/proc</code> behavior can differ from the remote host.</li>
+<li>GDB disables or stabilizes some mappings differently under QEMU. Continue deriving bases from leaks rather than saving runtime addresses.</li>
+<li>Heap attacks require the exact x86 glibc used under QEMU, not the ARM host's glibc.</li>
+<li>A debugger attached through QEMU sees the emulated target state, not QEMU's own ARM host process.</li>
+</ul>
+<h2 id="option-2-an-amd64-container">Option 2: an amd64 container<a class="headerlink" href="#option-2-an-amd64-container" title="Permanent link">&para;</a></h2>
+<p>With Docker and amd64 binfmt support configured:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--platform<span class="w"> </span>linux/amd64<span class="w"> </span>--rm<span class="w"> </span>-it<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--cap-add<span class="o">=</span>SYS_PTRACE<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-v<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$PWD</span><span class="s2">:/work&quot;</span><span class="w"> </span>-w<span class="w"> </span>/work<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>ubuntu:24.04<span class="w"> </span>bash
+</code></pre></div>
+
+<p>Install GCC, GDB, Python, pwntools, and any required challenge libraries inside that environment. <code>--cap-add=SYS_PTRACE</code> permits debugger attachment between processes in the container; omit it when not needed. The bind mount makes edits visible on both ARM host and x86 container.</p>
+<p>If Docker reports that it cannot execute the amd64 image, configure your distribution's QEMU/binfmt integration first. Do not run arbitrary privileged binfmt containers without understanding their host-wide changes.</p>
+<p>Verify the emulated userspace:</p>
+<div class="highlight"><pre><span></span><code>uname<span class="w"> </span>-m
+file<span class="w"> </span>/bin/bash
+ldd<span class="w"> </span>--version
+</code></pre></div>
+
+<p>Inside an amd64 container, <code>uname -m</code> commonly reports <code>x86_64</code>. Record the container's libc version because allocator behavior belongs to that userspace.</p>
+<p>A container is useful when you need:</p>
+<ul>
+<li>A repeatable distro and glibc version</li>
+<li>Native-looking <code>/proc</code>, loader, and package layout</li>
+<li>A long-running gdbserver or TCP challenge service</li>
+<li>The same exploit environment across ARM development and x86 deployment</li>
+</ul>
+<p>A VM remains the better approximation when the challenge depends on a real kernel, kernel exploitation, hardware features, or exact seccomp/ptrace behavior.</p>
+<h2 id="exploit-portability-checklist">Exploit portability checklist<a class="headerlink" href="#exploit-portability-checklist" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Must match the target</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pwntools <code>context.arch</code></td>
+<td>x86-64 <code>amd64</code> or 32-bit <code>i386</code>, not ARM</td>
+</tr>
+<tr>
+<td>Gadget bytes and offsets</td>
+<td>Target binary and exact target libc</td>
+</tr>
+<tr>
+<td>Calling convention</td>
+<td>Target ABI</td>
+</tr>
+<tr>
+<td>Loader and shared libraries</td>
+<td>x86 versions used by the challenge</td>
+</tr>
+<tr>
+<td>Heap behavior</td>
+<td>Target glibc version and tunables</td>
+</tr>
+<tr>
+<td>Runtime bases</td>
+<td>Leaks from the current emulated/remote process</td>
+</tr>
+<tr>
+<td>Syscalls/seccomp</td>
+<td>Target kernel and policy, with emulator caveats</td>
+</tr>
+</tbody>
+</table>
+<p>A sound workflow is: analyze statically on ARM, run under QEMU or an amd64 container, debug with <code>gdb-multiarch</code>, and validate the final exploit against the real challenge environment. Emulation helps with instruction execution; it does not make an unmatched libc or remote protocol equivalent.</p></article>
+      <nav class="pager" aria-label="Adjacent pages"><a class="pager-link previous" href="tips-tricks.html"><span>Previous</span><strong>Practical tips &amp; tricks</strong></a><a class="pager-link next" href="pwntools.html"><span>Next</span><strong>Pwntools cheatsheet</strong></a></nav>
+      <footer class="page-footer">Authorized labs only · Linux x86-64 · Built as static HTML</footer>
+    </main>
+    <aside class="page-toc" aria-label="On this page">
+      <p>On this page</p>
+      <div class="toc">
+<ul>
+<li><a href="#identify-both-architectures">Identify both architectures</a></li>
+<li><a href="#option-1-qemu-user-mode">Option 1: QEMU user mode</a><ul>
+<li><a href="#static-target">Static target</a></li>
+<li><a href="#dynamic-target">Dynamic target</a></li>
+<li><a href="#use-qemu-from-pwntools">Use QEMU from pwntools</a></li>
+</ul>
+</li>
+<li><a href="#debug-with-qemu-and-gdb-multiarch">Debug with QEMU and gdb-multiarch</a><ul>
+<li><a href="#debugging-caveats">Debugging caveats</a></li>
+</ul>
+</li>
+<li><a href="#option-2-an-amd64-container">Option 2: an amd64 container</a></li>
+<li><a href="#exploit-portability-checklist">Exploit portability checklist</a></li>
+</ul>
+</div>
+
+    </aside>
+  </div>
+</body>
+</html>

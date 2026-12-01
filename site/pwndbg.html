@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Inspect stack frames, runtime bases, allocator state, crashes, and remote targets.">
+  <meta name="generator" content="site/build.py">
+  <title>Pwndbg cheatsheet · Pwnology</title>
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem('pwn-theme');
+        const theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.dataset.theme = theme;
+      } catch { document.documentElement.dataset.theme = 'light'; }
+    })();
+  </script>
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="assets/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="index.html" aria-label="Pwnology home">
+      <span class="brand-mark" aria-hidden="true">&lt;*&gt;</span>
+      <span>pwn<span class="brand-accent">ology</span></span>
+    </a>
+    <span class="offline-badge"><span aria-hidden="true"></span> Offline-ready</span>
+    <button class="theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false" title="Toggle color theme">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.3A8.5 8.5 0 0 1 8.7 3.8 8.5 8.5 0 1 0 20.2 15.3Z"/></svg>
+      <span class="theme-label">Dark</span>
+    </button>
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">Browse</button>
+  </header>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar" aria-label="Tutorial navigation">
+      <label class="nav-filter-label" for="nav-filter">Find a page</label>
+      <input class="nav-filter" id="nav-filter" type="search" placeholder="Filter topics…" autocomplete="off">
+      <nav><section class="nav-group"><h2>Start here</h2><a class="nav-link" href="index.html"><span>Pwnology</span></a></section><section class="nav-group"><h2>Chapters</h2><a class="nav-link" href="foundations.html"><span>Binary foundations</span></a><a class="nav-link" href="stack.html"><span>Stack corruption &amp; ROP</span></a><a class="nav-link" href="format-string.html"><span>Format strings</span></a><a class="nav-link" href="heap.html"><span>Heap exploitation</span></a><a class="nav-link" href="advanced.html"><span>SROP &amp; seccomp</span></a></section><section class="nav-group"><h2>Practice</h2><a class="nav-link" href="workshop.html"><span>Interactive workshop</span></a></section><section class="nav-group"><h2>Field guides</h2><a class="nav-link" href="tips-tricks.html"><span>Practical tips &amp; tricks</span></a><a class="nav-link" href="x86-on-arm.html"><span>x86 pwn on ARM Linux</span></a></section><section class="nav-group"><h2>Reference</h2><a class="nav-link" href="pwntools.html"><span>Pwntools cheatsheet</span></a><a class="nav-link active" href="pwndbg.html" aria-current="page"><span>Pwndbg cheatsheet</span></a></section></nav>
+      <div class="sidebar-note"><strong>Learn by doing.</strong><br>Seven local labs. Every exploit asserted.</div>
+    </aside>
+    <main class="content" id="content">
+      <div class="page-meta">
+        <span>Reference</span>
+        <a class="markdown-source" href="https://github.com/gr4phite/pwnology/blob/main/cheatsheets/pwndbg.md">View Markdown <span aria-hidden="true">↗</span></a>
+      </div>
+      <header class="page-header">
+        <h1>Pwndbg cheatsheet</h1>
+        <p>Inspect stack frames, runtime bases, allocator state, crashes, and remote targets.</p>
+      </header>
+      <article class="markdown-body">
+<p><strong>Scope:</strong> authorized local CTF binaries. Examples use Intel syntax, an executable named <code>chall</code>, and a local <code>libc.so.6</code> when supplied.</p>
+<ul>
+<li><strong>GDB</strong> = stock GDB command.</li>
+<li><strong>pwndbg</strong> = command added or enhanced by pwndbg.</li>
+<li><strong>shell</strong> = run outside GDB.</li>
+</ul>
+<p>Pwndbg evolves quickly. Discover the interface of the installed build instead of trusting an old blog post:</p>
+<div class="highlight"><pre><span></span><code>version                    # pwndbg: pwndbg/dependency versions
+show version               # GDB
+help breakrva
+help vis_heap_chunks
+help search
+help tcache
+apropos heap               # GDB: discover commands matching a word
+apropos context
+config                     # pwndbg: inspect configurable settings
+</code></pre></div>
+
+<p><code>help COMMAND</code> works for both stock and pwndbg commands. Options, aliases, heap heuristics, and heap-command availability can differ by pwndbg release and target glibc.</p>
+<h2 id="1-start-stop-and-resume">1. Start, stop, and resume<a class="headerlink" href="#1-start-stop-and-resume" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><span class="c1"># shell</span>
+gdb<span class="w"> </span>-q<span class="w"> </span>./chall
+gdb<span class="w"> </span>-q<span class="w"> </span>./chall<span class="w"> </span>core<span class="w">        </span><span class="c1"># post-mortem; executable must match the core</span>
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>set disassembly-flavor intel       # GDB
+set pagination off                 # GDB
+file ./chall                       # GDB: load executable and symbols
+set args alpha beta                # GDB
+show args                          # GDB
+run                                # GDB; alias: r
+run &lt; pattern.bin                  # GDB: stdin from a file
+start                              # GDB: temporary breakpoint at main, if known
+starti                             # GDB: stop at the first executed instruction
+attach 1234                        # GDB: permissions/scope may prevent this
+detach                             # GDB
+kill                               # GDB: kill the inferior
+</code></pre></div>
+
+<p>For a stripped PIE, <code>starti</code> plus <code>breakrva</code> is usually more useful than <code>start</code>. <code>starti</code> may initially stop in the dynamic loader, not at the executable's entry point.</p>
+<h3 id="breakpoints-and-watchpoints">Breakpoints and watchpoints<a class="headerlink" href="#breakpoints-and-watchpoints" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>break main                         # GDB; alias: b
+break vulnerable                   # GDB: requires a usable symbol
+break *0x401136                    # GDB: absolute address (non-PIE example)
+break *vulnerable+42               # GDB
+tbreak *0x401136                   # GDB: delete after first hit
+hbreak *0x401136                   # GDB: hardware breakpoint, if supported
+info breakpoints                   # GDB; alias: i b
+disable 1                          # GDB
+enable 1                           # GDB
+delete 1                           # GDB
+condition 1 $rdi == 0              # GDB: conditional breakpoint
+ignore 1 10                        # GDB: ignore the next 10 hits
+watch *(unsigned long long *)0x404060   # GDB: write watchpoint
+rwatch *(unsigned long long *)0x404060  # GDB: read watchpoint
+awatch *(unsigned long long *)0x404060  # GDB: read or write
+info watchpoints                   # GDB
+</code></pre></div>
+
+<p>Watchpoint expressions name storage to watch; replace the example address with a writable address in the target. Hardware watchpoint counts and remote support are target-dependent.</p>
+<h3 id="execution">Execution<a class="headerlink" href="#execution" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>continue                           # GDB; alias: c
+stepi                              # GDB: one instruction, enters calls; alias: si
+nexti                              # GDB: one instruction, steps over calls; alias: ni
+step                               # GDB: one source line
+next                               # GDB: source line, over calls
+finish                             # GDB: run until current function returns
+until                              # GDB: useful for leaving loops
+info program                       # GDB: why/where the inferior stopped
+backtrace                          # GDB; alias: bt
+</code></pre></div>
+
+<p><code>si</code> at <code>call</code> follows it; <code>ni</code> executes it and stops afterward. A fault at <code>ret</code> can mean the saved return address is invalid even though <code>$rip</code> still points at <code>ret</code>.</p>
+<h3 id="aslr-and-pie-are-different">ASLR and PIE are different<a class="headerlink" href="#aslr-and-pie-are-different" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>set disable-randomization on       # GDB: request stable addresses for GDB-run inferiors
+show disable-randomization         # GDB
+</code></pre></div>
+
+<ul>
+<li>This request can fail because of permissions or container restrictions; GDB may print a warning.</li>
+<li>It does not turn a PIE into a non-PIE, patch a binary, or control a separately launched remote service/core file.</li>
+<li>Non-PIE normally gives fixed executable text addresses, but ASLR can still randomize libc, stack, heap, and loader addresses.</li>
+<li>For reproducible exploitation, use runtime leaks and bases; do not copy a libc/heap/stack address from one run into another.</li>
+</ul>
+<h2 id="2-context-registers-disassembly-and-memory">2. Context, registers, disassembly, and memory<a class="headerlink" href="#2-context-registers-disassembly-and-memory" title="Permanent link">&para;</a></h2>
+<h3 id="automatic-and-manual-context">Automatic and manual context<a class="headerlink" href="#automatic-and-manual-context" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>context                            # pwndbg: refresh context; alias: ctx
+context regs                       # pwndbg: selected context section
+context disasm
+context code
+context stack
+context backtrace
+regs                               # pwndbg: register view
+</code></pre></div>
+
+<p>Use <code>config</code> and <code>help set context-sections</code> for layout options in the installed release. A second terminal can be selected with pwndbg's <code>context-output</code> setting, for example <code>set context-output /dev/pts/2</code>; discover the setting with <code>config</code> first.</p>
+<h3 id="registers-and-instructions">Registers and instructions<a class="headerlink" href="#registers-and-instructions" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>info registers                     # GDB
+info registers rax rbx rsp rip eflags  # GDB
+p/x $rax                           # GDB
+p/x $rsp                           # GDB
+set $rax = 0                       # GDB: changes inferior state
+x/10i $rip                         # GDB: raw instruction examine
+x/i $rip                           # GDB
+disassemble main                   # GDB
+disassemble /r main                # GDB: include instruction bytes
+nearpc                             # pwndbg: annotated disassembly around $rip
+nearpc 20                          # pwndbg: more instructions; see help nearpc
+</code></pre></div>
+
+<p>Common calling-convention registers on Linux x86-64 SysV: integer/pointer arguments are <code>rdi</code>, <code>rsi</code>, <code>rdx</code>, <code>rcx</code>, <code>r8</code>, <code>r9</code>; the usual integer/pointer return register is <code>rax</code>. The stack supplies later arguments. Variadic calls also use <code>al</code> for the vector-register argument count.</p>
+<h3 id="examine-memory-stock-gdb">Examine memory: stock GDB<a class="headerlink" href="#examine-memory-stock-gdb" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>x/16gx $rsp                        # 16 eight-byte words
+x/32bx $rsp                        # 32 bytes in hex
+x/4wx $rsp                         # 4 four-byte words
+x/s $rdi                           # NUL-terminated string
+x/2gx 0x404000
+x/8i $rip-16
+p/x *(unsigned long long *)$rsp    # GDB expression instead of x/gx
+</code></pre></div>
+
+<p><code>x</code> format is <code>x/COUNT FORMAT SIZE ADDRESS</code>: useful sizes are <code>b</code> (1), <code>h</code> (2), <code>w</code> (4), and <code>g</code> (8); useful formats include <code>x</code>, <code>i</code>, and <code>s</code>.</p>
+<h3 id="annotated-memory-pwndbg">Annotated memory: pwndbg<a class="headerlink" href="#annotated-memory-pwndbg" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>telescope $rsp 32                  # recursively annotate pointer-like values
+telescope $rsp-0x40 24
+telescope $rax 8
+hexdump $rsp 128                   # bytes plus ASCII
+xinfo $rsp                         # mapping/address information
+xinfo 0x404000
+retaddr                            # pwndbg: candidate return addresses on stack
+</code></pre></div>
+
+<p><code>telescope</code> is an annotation of memory contents, not proof that every displayed value is a valid live pointer. Verify candidates with <code>xinfo</code>, <code>vmmap</code>, and <code>x/</code>.</p>
+<h3 id="mappings-sections-and-search">Mappings, sections, and search<a class="headerlink" href="#mappings-sections-and-search" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>vmmap                              # pwndbg: process mappings and permissions
+vmmap libc                         # pwndbg: filter syntax can vary; help vmmap
+info proc mappings                 # GDB: live-process mappings
+info files                         # GDB: loaded file/section information
+info sharedlibrary                 # GDB: shared objects and symbol status
+elfsections                        # pwndbg: ELF section information
+xinfo $rip
+search 0xdeadbeef                  # pwndbg: search process memory
+search -t qword 0xdeadbeef
+search -t string &quot;/bin/sh&quot;
+</code></pre></div>
+
+<p>Search types, mapping filters, limits, endianness, and executable/writable filters are release-dependent; run <code>help search</code>. Always confirm a hit's mapping with <code>xinfo</code> or <code>vmmap</code>. Searching a live target and searching a core are read-only, but the available mappings can differ.</p>
+<h2 id="3-pie-runtime-bases-and-offsets">3. PIE: runtime bases and offsets<a class="headerlink" href="#3-pie-runtime-bases-and-offsets" title="Permanent link">&para;</a></h2>
+<p>For PIE, an RVA/offset is relative to the main executable's load base:</p>
+<p>$$\text{runtime address}=\text{PIE base}+\text{RVA}.$$</p>
+<p>Find the RVA offline with disassembly/symbol tools, then use the live base:</p>
+<div class="highlight"><pre><span></span><code>starti
+piebase                            # pwndbg: main executable PIE base
+breakrva 0x13a9                    # pwndbg: breakpoint at base + 0x13a9
+info breakpoints
+continue
+</code></pre></div>
+
+<p>Replace <code>0x13a9</code> with the target's actual RVA. <code>breakrva</code> is the important command for stripped PIE binaries; do not add the base a second time. For non-PIE, use the absolute address directly, such as <code>break *0x401136</code>.</p>
+<div class="highlight"><pre><span></span><code>piebase
+vmmap
+info files
+info address main                  # GDB, if main has a symbol
+break main                         # GDB relocates symbolic PIE breakpoints
+</code></pre></div>
+
+<p><code>piebase</code> and <code>breakrva</code> need enough runtime state to determine the mapping. Module-selection arguments vary by release; use <code>help piebase</code> and <code>help breakrva</code> when debugging a library rather than the main executable. <code>vmmap</code> is also the sanity check that a computed address lies in the intended mapping.</p>
+<h2 id="4-de-bruijn-patterns-crashes-and-cores">4. De Bruijn patterns, crashes, and cores<a class="headerlink" href="#4-de-bruijn-patterns-crashes-and-cores" title="Permanent link">&para;</a></h2>
+<p>The shell <code>cyclic</code> executable comes from pwntools; pwndbg also exposes a <code>cyclic</code> GDB command. Use a unique pattern to locate overwritten data:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># shell: pwntools</span>
+cyclic<span class="w"> </span><span class="m">200</span><span class="w"> </span>&gt;<span class="w"> </span>pattern.bin
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>run &lt; pattern.bin
+info registers
+x/i $rip
+x/4gx $rsp
+telescope $rsp 24
+cyclic -l 0x6261616861616761   # pwndbg: replace with the observed value
+</code></pre></div>
+
+<p>On x86-64, an overwritten noncanonical return address often faults on <code>ret</code> before <code>$rip</code> becomes the pattern value. In that case, examine the qword at <code>$rsp</code> and pass that qword to <code>cyclic -l</code>. If a register contains ASCII pattern bytes, <code>cyclic -l REGISTER_VALUE</code> can locate it; use <code>help cyclic</code> for supported forms.</p>
+<h3 id="core-files">Core files<a class="headerlink" href="#core-files" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>gcore chall.core                   # GDB: snapshot a stopped live inferior
+</code></pre></div>
+
+<p>Or enable OS-generated cores in the launching shell (storage policy is system-specific):</p>
+<div class="highlight"><pre><span></span><code><span class="nb">ulimit</span><span class="w"> </span>-c<span class="w"> </span>unlimited
+./chall<span class="w"> </span>&lt;<span class="w"> </span>pattern.bin
+<span class="c1"># Inspect the resulting core path, or on systemd systems: coredumpctl gdb ./chall</span>
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>gdb<span class="w"> </span>-q<span class="w"> </span>./chall<span class="w"> </span>core
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>info registers
+bt
+x/i $rip
+x/8gx $rsp
+telescope $rsp 32
+vmmap
+info proc mappings
+cyclic -l 0x6261616861616761
+</code></pre></div>
+
+<p>A core is a snapshot: <code>run</code>, <code>continue</code>, watchpoint-driven execution, and further allocation tracing are unavailable. Use the matching executable and libraries when possible; build IDs and paths matter more than a library merely being named <code>libc.so.6</code>.</p>
+<h2 id="5-mitigations-canaries-pltgot-and-libc">5. Mitigations, canaries, PLT/GOT, and libc<a class="headerlink" href="#5-mitigations-canaries-pltgot-and-libc" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>checksec                           # pwndbg: current ELF&#39;s mitigations
+canary                             # pwndbg: runtime canary discovery via auxv
+got                                # pwndbg: GOT view
+plt                                # pwndbg: PLT view, when supported for target
+info functions                     # GDB
+info address puts                  # GDB
+p/x &amp;puts                          # GDB: runtime address after libc is loaded
+p/x &amp;system
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="c1"># shell: pwntools equivalent for a file</span>
+pwn<span class="w"> </span>checksec<span class="w"> </span>./chall
+</code></pre></div>
+
+<ul>
+<li><code>checksec</code> inspects ELF properties; it does not prove an exploit is impossible.</li>
+<li>Run <code>canary</code> after the process exists. With the usual x86-64 glibc TLS layout, the stack guard can also be examined as <code>x/gx $fs_base+0x28</code>; confirm against disassembly rather than assuming every function stores it at <code>$rbp-8</code>.</li>
+<li>Under lazy binding, an unresolved GOT slot need not contain the final libc address until its function is called. Full RELRO/BIND_NOW normally resolves eagerly and makes the GOT read-only after relocation.</li>
+<li>A GOT leak is useful only when its corresponding function and libc build are known.</li>
+</ul>
+<p>To inspect the supplied libc offline:</p>
+<div class="highlight"><pre><span></span><code>file<span class="w"> </span>./libc.so.6
+readelf<span class="w"> </span>-Ws<span class="w"> </span>./libc.so.6<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s1">&#39; (puts|system)@@&#39;</span>
+strings<span class="w"> </span>-a<span class="w"> </span>-t<span class="w"> </span>x<span class="w"> </span>./libc.so.6<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s1">&#39;/bin/sh&#39;</span>
+</code></pre></div>
+
+<p>In GDB, confirm runtime mappings and symbol sources:</p>
+<p>At any breakpoint after the dynamic loader has run (for example, use <code>start</code> when <code>main</code> is known):</p>
+<div class="highlight"><pre><span></span><code>start
+info sharedlibrary
+vmmap
+p/x &amp;puts
+p/x &amp;system
+search -t string &quot;/bin/sh&quot;
+</code></pre></div>
+
+<p>For a matching libc, <code>libc_base = runtime_puts - puts_symbol_value</code>; a string/gadget address is <code>libc_base + file_offset/RVA</code>, as appropriate. Symbol values and string file offsets are not universally interchangeable with virtual addresses: use ELF section/segment information or pwndbg/pwntools resolution for the supplied build. Never reuse offsets from a different libc.</p>
+<h2 id="6-heap-bins-and-chunk-inspection">6. Heap, bins, and chunk inspection<a class="headerlink" href="#6-heap-bins-and-chunk-inspection" title="Permanent link">&para;</a></h2>
+<p>Heap commands operate on live process state and are most reliable with matching glibc symbols/debug information. Corrupt metadata can make any visualizer misleading. If a command cannot resolve an arena or heap, check the loaded libc, <code>help COMMAND</code>, and the release's heap-configuration options rather than guessing addresses.</p>
+<div class="highlight"><pre><span></span><code>heap                               # pwndbg: heap/chunk overview
+arenas                             # pwndbg: list arenas
+arena                              # pwndbg: current/main arena view; see help arena
+bins                               # pwndbg: standard bins overview
+tcache                             # pwndbg: per-thread tcache view
+fastbins                           # pwndbg: fastbins
+unsortedbin                        # pwndbg: unsorted bin
+smallbins                          # pwndbg
+largebins                          # pwndbg
+top_chunk                          # pwndbg
+vis_heap_chunks                    # pwndbg: visual heap chunk layout
+</code></pre></div>
+
+<p>Optional arena/address/count arguments have changed between releases; use <code>help heap</code>, <code>help bins</code>, and the specific command help.</p>
+<h3 id="inspect-one-chunk">Inspect one chunk<a class="headerlink" href="#inspect-one-chunk" title="Permanent link">&para;</a></h3>
+<p>Immediately after a <code>malloc</code> returns, <code>$rax</code> is normally the user pointer. For a normal x86-64 glibc chunk, its chunk header begins at <code>user_pointer - 0x10</code>:</p>
+<div class="highlight"><pre><span></span><code>set $p = $rax
+x/4gx $p-0x10
+malloc_chunk $p-0x10               # pwndbg: expects a chunk address
+vis_heap_chunks
+telescope $p-0x10 8
+</code></pre></div>
+
+<p><code>malloc_chunk</code> expects a chunk-header address; it does not automatically subtract the header from an arbitrary user pointer.</p>
+<p>A useful breakpoint workflow is: break just after allocation/free, record <code>$rax</code> or the argument pointer, then compare <code>x/</code>, <code>malloc_chunk</code>, <code>tcache</code>, and <code>vis_heap_chunks</code> before and after the operation.</p>
+<h3 id="glibc-version-facts-that-change-what-you-see">glibc-version facts that change what you see<a class="headerlink" href="#glibc-version-facts-that-change-what-you-see" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Tcache appeared in glibc 2.26.</strong> It is per-thread, and eligible frees normally go there before fastbins/unsorted processing. The common default capacity is seven entries per size class, but build/tunable/version details matter.</li>
+<li><strong>The tcache key-based double-free check dates from glibc 2.29.</strong> Its representation has changed; do not hardcode a particular key value as a universal detector.</li>
+<li><strong>Safe-Linking appeared in glibc 2.32.</strong> Tcache and fastbin forward pointers are normally stored as <code>(field_address &gt;&gt; 12) ^ next</code>. A raw <code>x/gx</code> shows the encoded value; pwndbg bin views commonly decode it.</li>
+<li>An unsorted-bin <code>fd</code>/<code>bk</code> can disclose an arena-related libc address only when a chunk actually resides there. Not every <code>free</code> creates an unsorted chunk: size, tcache state, fastbin eligibility, consolidation, and boundary conditions matter.</li>
+</ul>
+<p>For safe-linked tcache/fastbin decoding on applicable glibc versions, if <code>$p</code> is the freed user pointer and its first qword is the protected <code>next</code>:</p>
+<div class="highlight"><pre><span></span><code>x/2gx $p
+p/x ((unsigned long long)$p &gt;&gt; 12) ^ *(unsigned long long *)$p
+tcache
+fastbins
+</code></pre></div>
+
+<p>Validate the decoded pointer with <code>xinfo</code> and the bin view. Do not apply this formula to unsorted/small/large-bin links, which use different metadata.</p>
+<p>For multithreaded targets:</p>
+<div class="highlight"><pre><span></span><code>info threads                       # GDB
+thread 2                           # GDB: select a thread
+bt
+tcache                             # inspect the selected thread&#39;s tcache
+thread apply all bt                # GDB
+</code></pre></div>
+
+<p>Arenas and tcaches are not interchangeable: selecting the right thread matters for tcache inspection.</p>
+<h2 id="7-practical-debugging-recipes">7. Practical debugging recipes<a class="headerlink" href="#7-practical-debugging-recipes" title="Permanent link">&para;</a></h2>
+<h3 id="ret2win-find-the-overwrite-and-validate-control">ret2win: find the overwrite and validate control<a class="headerlink" href="#ret2win-find-the-overwrite-and-validate-control" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Inspect mitigations and locate the target:</li>
+</ol>
+<p><code>gdb
+   checksec
+   info functions win
+   disassemble win                 # if a symbol exists
+   disassemble vulnerable</code></p>
+<ol>
+<li>Generate a pattern, crash under GDB, and identify the saved return slot:</li>
+</ol>
+<p><code>gdb
+   run &lt; pattern.bin
+   x/i $rip
+   x/4gx $rsp
+   telescope $rsp 24
+   cyclic -l 0x6261616861616761   # use the actual observed qword</code></p>
+<ol>
+<li>Break immediately before the vulnerable function's <code>ret</code>. Use its absolute address for non-PIE, or for PIE:</li>
+</ol>
+<p><code>gdb
+   starti
+   piebase
+   breakrva 0x14c0                 # example RVA of the ret; replace it
+   continue
+   x/i $rip
+   x/4gx $rsp
+   telescope $rsp 12
+   si
+   x/i $rip
+   regs</code></p>
+<ol>
+<li>Set a breakpoint on <code>win</code> (symbolic breakpoints handle PIE automatically):</li>
+</ol>
+<p><code>gdb
+   break win
+   continue
+   info registers rdi rsi rdx rsp rbp rip
+   x/4i $rip
+   bt</code></p>
+<p>At a normal SysV function entry reached by <code>call</code>, <code>$rsp % 16 == 8</code>. A ROP chain enters functions via <code>ret</code>, and an extra plain <code>ret</code> gadget changes alignment by eight bytes; this can fix or cause a later <code>movaps</code> crash. Check <code>p/x $rsp &amp; 0xf</code> and the actual fault instead of inserting alignment gadgets blindly.</p>
+<h3 id="ret2libc-verify-bases-leaks-gadgets-and-arguments">ret2libc: verify bases, leaks, gadgets, and arguments<a class="headerlink" href="#ret2libc-verify-bases-leaks-gadgets-and-arguments" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Break after the program's leak output and identify the leaked pointer:</li>
+</ol>
+<p><code>gdb
+   got
+   vmmap
+   telescope $rsp 32
+   info sharedlibrary
+   p/x &amp;puts
+   p/x &amp;system
+   xinfo 0x7ffff7e475a0            # example only; use the leaked address</code></p>
+<ol>
+<li>Derive the base using the <strong>matching</strong> libc:</li>
+</ol>
+<p><code>text
+   libc_base = leaked_puts_runtime - puts_symbol_value_in_that_libc
+   system     = libc_base + system_symbol_value
+   bin_sh     = libc_base + validated_bin_sh_virtual_address_offset</code></p>
+<p>Check each result with <code>vmmap</code>, <code>xinfo</code>, <code>x/i</code> for code, and <code>x/s</code> for <code>/bin/sh</code>. A page-aligned result is a sanity check, not proof of the correct libc.</p>
+<ol>
+<li>Break on the first gadget and single-step through the chain:</li>
+</ol>
+<p><code>gdb
+   x/8gx $rsp
+   telescope $rsp 16
+   si
+   info registers rip rsp rdi
+   x/i $rip</code></p>
+<p>For a <code>pop rdi ; ret</code> gadget, stop on the gadget, inspect the next stack qword (the future <code>rdi</code>), then <code>si</code> twice and verify <code>rdi</code> and the next destination. At <code>system</code>, inspect <code>x/s $rdi</code>, <code>$rsp</code> alignment, and <code>bt</code>. A local success does not validate a remote chain unless libc, loader behavior, stack alignment path, and input delivery are equivalent.</p>
+<ol>
+<li>If the GOT entry is initially unresolved, continue until after the legitimate call, then inspect <code>got</code> and the entry again. Do not mistake a PLT resolver address for a libc leak.</li>
+</ol>
+<h3 id="tcache-poisoning-observe-metadata-without-trusting-raw-pointers">tcache poisoning: observe metadata without trusting raw pointers<a class="headerlink" href="#tcache-poisoning-observe-metadata-without-trusting-raw-pointers" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Break after allocations and save user pointers in convenience variables:</li>
+</ol>
+<p><code>gdb
+   set $a = $rax                   # immediately after first malloc returns
+   x/4gx $a-0x10
+   malloc_chunk $a-0x10
+   vis_heap_chunks</code></p>
+<ol>
+<li>Break after the free and inspect the bin plus raw user-area metadata:</li>
+</ol>
+<p><code>gdb
+   tcache
+   x/4gx $a-0x10
+   malloc_chunk $a-0x10
+   telescope $a-0x10 8
+   vis_heap_chunks</code></p>
+<ol>
+<li>On glibc 2.32 or later, decode the protected <code>next</code> and compare it with pwndbg's view:</li>
+</ol>
+<p><code>gdb
+   p/x *(unsigned long long *)$a
+   p/x ((unsigned long long)$a &gt;&gt; 12) ^ *(unsigned long long *)$a
+   tcache</code></p>
+<ol>
+<li>Step over subsequent allocations one at a time. After each return, inspect <code>$rax</code>, the tcache head/count, and the chunk header:</li>
+</ol>
+<p><code>gdb
+   ni
+   p/x $rax
+   tcache
+   malloc_chunk $rax-0x10
+   xinfo $rax</code></p>
+<ol>
+<li>For a claimed fastbin or unsorted-bin transition, explicitly compare <code>tcache</code>, <code>fastbins</code>, <code>unsortedbin</code>, and <code>vis_heap_chunks</code> before and after the free. Do not infer the destination from requested size alone.</li>
+</ol>
+<h2 id="8-remote-debugging">8. Remote debugging<a class="headerlink" href="#8-remote-debugging" title="Permanent link">&para;</a></h2>
+<p>Run gdbserver only on the authorized target. Keep a local copy of the exact executable and, for ret2libc, the exact remote libc/loader.</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># remote shell: launch a new process</span>
+gdbserver<span class="w"> </span>--once<span class="w"> </span><span class="m">0</span>.0.0.0:31337<span class="w"> </span>./chall
+
+<span class="c1"># or attach to an existing authorized process</span>
+gdbserver<span class="w"> </span>--once<span class="w"> </span>--attach<span class="w"> </span><span class="m">0</span>.0.0.0:31337<span class="w"> </span><span class="m">1234</span>
+</code></pre></div>
+
+<p>Binding to <code>0.0.0.0</code> exposes the debugger to reachable networks; prefer <code>127.0.0.1</code> with an authorized tunnel when possible. gdbserver is not a security boundary.</p>
+<div class="highlight"><pre><span></span><code># local GDB with pwndbg
+set disassembly-flavor intel
+file ./chall
+set sysroot target:/               # fetch target libraries when supported
+target remote 127.0.0.1:31337
+info files
+info sharedlibrary
+vmmap
+piebase
+break main                         # or use starti/breakrva for a launch setup
+continue
+</code></pre></div>
+
+<p><code>target remote</code> normally attaches to an already started/stopped remote inferior; use <code>continue</code>, not <code>run</code>. For launching/relaunching through gdbserver, use <code>target extended-remote</code> and the installed GDB's <code>help target extended-remote</code>, <code>help set remote exec-file</code>, and <code>help run</code>.</p>
+<p>If libraries do not resolve, use a local target rootfs and <code>set sysroot /path/to/rootfs</code>; <code>set solib-search-path /path/to/libs</code> can supplement symbol discovery. <code>set disable-randomization</code> in the local client does not retroactively stabilize an already running service. Check actual mappings every run.</p>
+<p>Pwndbg context, <code>vmmap</code>, <code>telescope</code>, and heap commands are client-side analyses of the remote target. Their availability depends on remote memory/map support and matching libc information.</p>
+<h2 id="9-scripted-breakpoints-and-repeatable-sessions">9. Scripted breakpoints and repeatable sessions<a class="headerlink" href="#9-scripted-breakpoints-and-repeatable-sessions" title="Permanent link">&para;</a></h2>
+<h3 id="breakpoint-command-lists-stock-gdb-pwndbg-inspection">Breakpoint command lists: stock GDB + pwndbg inspection<a class="headerlink" href="#breakpoint-command-lists-stock-gdb-pwndbg-inspection" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>set $hits = 0
+break vulnerable
+commands
+  silent
+  set $hits = $hits + 1
+  printf &quot;hit=%d rdi=%p rsp=%p\n&quot;, $hits, $rdi, $rsp
+  regs
+  telescope $rsp 12
+  continue
+end
+run
+</code></pre></div>
+
+<p>Remove <code>continue</code> when the script should stop interactively. Commands after <code>continue</code> in that list do not run at the same stop.</p>
+<p>For a stripped PIE, establish the base first and use <code>breakrva</code>; <code>commands</code> applies to the most recently created breakpoint when no number is given:</p>
+<div class="highlight"><pre><span></span><code>starti
+breakrva 0x14c0                    # replace with the real RVA
+commands
+  silent
+  printf &quot;at ret, rsp=%p\n&quot;, $rsp
+  x/6gx $rsp
+  telescope $rsp 12
+  continue
+end
+continue
+</code></pre></div>
+
+<h3 id="python-breakpoint-conditional-side-effects-auto-continue">Python breakpoint: conditional side effects, auto-continue<a class="headerlink" href="#python-breakpoint-conditional-side-effects-auto-continue" title="Permanent link">&para;</a></h3>
+<p>This uses stock GDB's Python API and calls pwndbg only for display:</p>
+<div class="highlight"><pre><span></span><code>python
+class TraceBreakpoint(gdb.Breakpoint):
+    def stop(self):
+        gdb.execute(&#39;printf &quot;rdi=%p rsp=%p\\n&quot;, $rdi, $rsp&#39;)
+        gdb.execute(&#39;telescope $rsp 8&#39;)
+        return False               # False = resume; True = stop
+
+TraceBreakpoint(&#39;*0x401136&#39;)       # non-PIE example address
+end
+continue
+</code></pre></div>
+
+<p>For PIE, prefer <code>breakrva</code> plus <code>commands</code> unless the script explicitly resolves the runtime base; a hardcoded <code>0x401136</code> is not PIE-aware.</p>
+<h3 id="reusable-command-files">Reusable command files<a class="headerlink" href="#reusable-command-files" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code># trace.gdb
+set pagination off
+set disassembly-flavor intel
+file ./chall
+break main
+run
+vmmap
+telescope $rsp 24
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>gdb<span class="w"> </span>-q<span class="w"> </span>-x<span class="w"> </span>./trace.gdb<span class="w"> </span>./chall
+</code></pre></div>
+
+<p>Keep exploit-address generation in the exploit script and use GDB scripts for observation/controlled mutation. Re-check runtime bases after every restart; convenience variables containing old runtime addresses do not track ASLR automatically.</p></article>
+      <nav class="pager" aria-label="Adjacent pages"><a class="pager-link previous" href="pwntools.html"><span>Previous</span><strong>Pwntools cheatsheet</strong></a></nav>
+      <footer class="page-footer">Authorized labs only · Linux x86-64 · Built as static HTML</footer>
+    </main>
+    <aside class="page-toc" aria-label="On this page">
+      <p>On this page</p>
+      <div class="toc">
+<ul>
+<li><a href="#1-start-stop-and-resume">1. Start, stop, and resume</a><ul>
+<li><a href="#breakpoints-and-watchpoints">Breakpoints and watchpoints</a></li>
+<li><a href="#execution">Execution</a></li>
+<li><a href="#aslr-and-pie-are-different">ASLR and PIE are different</a></li>
+</ul>
+</li>
+<li><a href="#2-context-registers-disassembly-and-memory">2. Context, registers, disassembly, and memory</a><ul>
+<li><a href="#automatic-and-manual-context">Automatic and manual context</a></li>
+<li><a href="#registers-and-instructions">Registers and instructions</a></li>
+<li><a href="#examine-memory-stock-gdb">Examine memory: stock GDB</a></li>
+<li><a href="#annotated-memory-pwndbg">Annotated memory: pwndbg</a></li>
+<li><a href="#mappings-sections-and-search">Mappings, sections, and search</a></li>
+</ul>
+</li>
+<li><a href="#3-pie-runtime-bases-and-offsets">3. PIE: runtime bases and offsets</a></li>
+<li><a href="#4-de-bruijn-patterns-crashes-and-cores">4. De Bruijn patterns, crashes, and cores</a><ul>
+<li><a href="#core-files">Core files</a></li>
+</ul>
+</li>
+<li><a href="#5-mitigations-canaries-pltgot-and-libc">5. Mitigations, canaries, PLT/GOT, and libc</a></li>
+<li><a href="#6-heap-bins-and-chunk-inspection">6. Heap, bins, and chunk inspection</a><ul>
+<li><a href="#inspect-one-chunk">Inspect one chunk</a></li>
+<li><a href="#glibc-version-facts-that-change-what-you-see">glibc-version facts that change what you see</a></li>
+</ul>
+</li>
+<li><a href="#7-practical-debugging-recipes">7. Practical debugging recipes</a><ul>
+<li><a href="#ret2win-find-the-overwrite-and-validate-control">ret2win: find the overwrite and validate control</a></li>
+<li><a href="#ret2libc-verify-bases-leaks-gadgets-and-arguments">ret2libc: verify bases, leaks, gadgets, and arguments</a></li>
+<li><a href="#tcache-poisoning-observe-metadata-without-trusting-raw-pointers">tcache poisoning: observe metadata without trusting raw pointers</a></li>
+</ul>
+</li>
+<li><a href="#8-remote-debugging">8. Remote debugging</a></li>
+<li><a href="#9-scripted-breakpoints-and-repeatable-sessions">9. Scripted breakpoints and repeatable sessions</a><ul>
+<li><a href="#breakpoint-command-lists-stock-gdb-pwndbg-inspection">Breakpoint command lists: stock GDB + pwndbg inspection</a></li>
+<li><a href="#python-breakpoint-conditional-side-effects-auto-continue">Python breakpoint: conditional side effects, auto-continue</a></li>
+<li><a href="#reusable-command-files">Reusable command files</a></li>
+</ul>
+</li>
+</ul>
+</div>
+
+    </aside>
+  </div>
+</body>
+</html>
