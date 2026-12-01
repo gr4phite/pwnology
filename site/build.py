@@ -28,7 +28,7 @@ class Page:
 
 PAGES = [
     Page("README.md", "index", "Pwnology", "Start here",
-         "Learn binary exploitation by building the primitive, understanding the layout, and running the exploit."),
+         "Start with a 32-byte stack overflow. End up forging tcache links and signal frames."),
     Page("docs/01-foundations.md", "foundations", "Binary foundations", "Chapter 1",
          "The ELF, stack, calling-convention, and mitigation model behind every later exploit."),
     Page("docs/02-stack.md", "stack", "Stack corruption & ROP", "Chapter 2",
@@ -172,7 +172,7 @@ def render(page: Page) -> str:
       <label class="nav-filter-label" for="nav-filter">Find a page</label>
       <input class="nav-filter" id="nav-filter" type="search" placeholder="Filter topics…" autocomplete="off">
       <nav>{navigation(page)}</nav>
-      <div class="sidebar-note"><strong>Learn by doing.</strong><br>Seven local labs. Every exploit asserted.</div>
+      <div class="sidebar-note"><strong>Stuck on a crash?</strong><br>Open the chapter, inspect the target, then ask for a hint.</div>
     </aside>
     <main class="content" id="content">
       <div class="page-meta">

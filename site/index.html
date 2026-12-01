@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Learn binary exploitation by building the primitive, understanding the layout, and running the exploit.">
+  <meta name="description" content="Start with a 32-byte stack overflow. End up forging tcache links and signal frames.">
   <meta name="generator" content="site/build.py">
   <title>Pwnology · Pwnology</title>
   <script>
@@ -37,7 +37,7 @@
       <label class="nav-filter-label" for="nav-filter">Find a page</label>
       <input class="nav-filter" id="nav-filter" type="search" placeholder="Filter topics…" autocomplete="off">
       <nav><section class="nav-group"><h2>Start here</h2><a class="nav-link active" href="index.html" aria-current="page"><span>Pwnology</span></a></section><section class="nav-group"><h2>Chapters</h2><a class="nav-link" href="foundations.html"><span>Binary foundations</span></a><a class="nav-link" href="stack.html"><span>Stack corruption &amp; ROP</span></a><a class="nav-link" href="format-string.html"><span>Format strings</span></a><a class="nav-link" href="heap.html"><span>Heap exploitation</span></a><a class="nav-link" href="advanced.html"><span>SROP &amp; seccomp</span></a></section><section class="nav-group"><h2>Practice</h2><a class="nav-link" href="workshop.html"><span>Interactive workshop</span></a></section><section class="nav-group"><h2>Field guides</h2><a class="nav-link" href="tips-tricks.html"><span>Practical tips &amp; tricks</span></a><a class="nav-link" href="x86-on-arm.html"><span>x86 pwn on ARM Linux</span></a></section><section class="nav-group"><h2>Reference</h2><a class="nav-link" href="pwntools.html"><span>Pwntools cheatsheet</span></a><a class="nav-link" href="pwndbg.html"><span>Pwndbg cheatsheet</span></a></section></nav>
-      <div class="sidebar-note"><strong>Learn by doing.</strong><br>Seven local labs. Every exploit asserted.</div>
+      <div class="sidebar-note"><strong>Stuck on a crash?</strong><br>Open the chapter, inspect the target, then ask for a hint.</div>
     </aside>
     <main class="content" id="content">
       <div class="page-meta">
@@ -46,23 +46,17 @@
       </div>
       <header class="page-header">
         <h1>Pwnology</h1>
-        <p>Learn binary exploitation by building the primitive, understanding the layout, and running the exploit.</p>
+        <p>Start with a 32-byte stack overflow. End up forging tcache links and signal frames.</p>
       </header>
       <article class="markdown-body">
-<p><strong>Learn binary exploitation one primitive at a time.</strong></p>
-<p>Pwnology is a hands-on introduction to x86-64 CTF pwn, covering the stack ABI, ret2win, ret2libc, format strings, canaries, tcache, fastbins, safe-linking, and SROP. Every major technique has a vulnerable program and a complete pwntools solver.</p>
-<p>The goal is not to memorize payload recipes. It is to understand the machine state behind each exploit: what is corrupted, what the attacker controls, which addresses are known, and why the next instruction or allocator operation does something useful.</p>
-<h2 id="who-this-guide-is-for">Who this guide is for<a class="headerlink" href="#who-this-guide-is-for" title="Permanent link">&para;</a></h2>
-<p>No prior exploitation experience is required. Basic C, Python, and command-line familiarity will help. The early chapters explain the required assembly and ELF concepts as they become relevant; later chapters assume you have worked through the earlier labs.</p>
-<p>Each section follows the same loop:</p>
-<ol>
-<li>Understand the vulnerable code and the relevant ABI or allocator rule.</li>
-<li>Inspect the running program with pwndbg.</li>
-<li>Build a small exploit primitive, then turn it into a complete exploit.</li>
-<li>Run the solver and verify a specific success marker.</li>
-</ol>
+<p><strong>Write the exploit. Then explain every qword.</strong></p>
+<p>The first target overflows a 32-byte stack buffer. Later targets involve forged tcache links and signal frames. Each one includes source, build flags, and a pwntools solver with an assertion at the end.</p>
+<p>Copying a payload can get you a shell. It won't explain why <code>system</code> crashes until you add one <code>ret</code>. Pwnology spends its time on that kind of detail.</p>
+<h2 id="new-to-pwn">New to pwn?<a class="headerlink" href="#new-to-pwn" title="Permanent link">&para;</a></h2>
+<p>Start with ret2win. Basic C, Python, and terminal familiarity are enough; you do not need to read an x86 manual cover to cover. Assembly and ELF details show up when they answer a specific question about the target.</p>
+<p>Read a section, run the target, and inspect its state in pwndbg. When your solver fails, change one assumption at a time. The reference exploits are there after you have made an attempt.</p>
 <blockquote>
-<p><strong>Scope and ethics:</strong> The included programs are intentionally vulnerable and designed for local study. Use these techniques only on systems you own, CTF challenges, or other environments where security testing is explicitly authorized.</p>
+<p><strong>Play nice:</strong> These programs are vulnerable on purpose. Random binaries and other people's machines are not your practice range. Keep your experiments local, in CTFs, or explicitly authorized.</p>
 </blockquote>
 <h2 id="requirements">Requirements<a class="headerlink" href="#requirements" title="Permanent link">&para;</a></h2>
 <ul>
@@ -319,7 +313,7 @@ strings<span class="w"> </span>-a<span class="w"> </span>-t<span class="w"> </sp
 <p>All internal page and asset URLs are relative, so the site works below a repository subpath. “View Markdown” links point to the corresponding public source files on GitHub.</p>
 <h2 id="contributing">Contributing<a class="headerlink" href="#contributing" title="Permanent link">&para;</a></h2>
 <p>See <a href="https://github.com/gr4phite/pwnology/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> for development setup, build commands, verification, documentation conventions, and lab requirements. <a href="https://github.com/gr4phite/pwnology/blob/main/AGENTS.md">AGENTS.md</a> documents the project invariants for coding agents.</p>
-<p>Focused corrections and improvements are welcome. Keep examples reproducible: document mitigations and runtime versions, avoid unexplained hardcoded addresses, and make lab solvers assert a target-visible result. For allocator changes, test against the exact glibc being discussed rather than assuming behavior transfers between versions.</p>
+<p>Found a bad offset, a stale heap assumption, or a command that no longer works? Fix it. Small, reproducible improvements are the most useful. Document the runtime, show your work, and make solvers prove the target actually did the thing. “It worked once on my machine” is not a verification strategy.</p>
 <h2 id="license">License<a class="headerlink" href="#license" title="Permanent link">&para;</a></h2>
 <p>Pwnology is available under the <a href="https://github.com/gr4phite/pwnology/blob/main/LICENSE">MIT License</a>. The intentionally vulnerable labs are for authorized education and CTF practice only.</p></article>
       <nav class="pager" aria-label="Adjacent pages"><span></span><a class="pager-link next" href="foundations.html"><span>Next</span><strong>Binary foundations</strong></a></nav>

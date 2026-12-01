@@ -67,6 +67,14 @@ PWNOLOGY_WORK="$(mktemp -d)" python3 tutorial.py list
 
 After rebuilding the site, check `site/index.html` through both `file://` and an HTTP preview. Test light/dark themes, navigation, source-link behavior, code blocks, and a narrow mobile viewport. Verify internal links and anchors after adding or renaming headings.
 
+## Voice and interface review
+
+Write about the actual target. “The saved return address is 40 bytes from this buffer” is useful; “unlock your exploitation potential” could sell any course and should be deleted. Prefer precise constraints, failure output, and commands over broad claims.
+
+Do not force slogans, rule-of-three lists, negative parallelisms, grand conclusions, or a uniform heading template onto every section. Lists are appropriate for real steps and comparisons, not as a substitute for explanation. Keep technical vocabulary when it is the correct term, then define it with a concrete example.
+
+For the interface, preserve the existing documentation system instead of adding landing-page decoration, gradients, stock art, generic feature cards, or effects without a job. Check a second page as well as the homepage. Review narrow screens, long code blocks, empty navigation states, keyboard controls, and both themes against real content.
+
 ## Documentation rules
 
 - Use public, portable examples. Never commit personal home paths, local virtualenv names, hostnames, credentials, or observed ASLR addresses.

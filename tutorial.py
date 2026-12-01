@@ -279,7 +279,7 @@ def show_hints(lesson: Lesson) -> None:
 
 
 class Workshop(cmd.Cmd):
-    intro = "Pwnology workshop — type 'list', 'next', or 'help'. Type 'quit' to exit."
+    intro = "Pwnology workshop. Type 'next' to create your first solve.py.\nUse 'list' for lessons, 'hint' for a nudge, or 'quit' to exit."
     prompt = "pwn> "
 
     @staticmethod

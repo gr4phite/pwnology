@@ -1,23 +1,18 @@
 # Pwnology
 
-**Learn binary exploitation one primitive at a time.**
+**Write the exploit. Then explain every qword.**
 
-Pwnology is a hands-on introduction to x86-64 CTF pwn, covering the stack ABI, ret2win, ret2libc, format strings, canaries, tcache, fastbins, safe-linking, and SROP. Every major technique has a vulnerable program and a complete pwntools solver.
+The first target overflows a 32-byte stack buffer. Later targets involve forged tcache links and signal frames. Each one includes source, build flags, and a pwntools solver with an assertion at the end.
 
-The goal is not to memorize payload recipes. It is to understand the machine state behind each exploit: what is corrupted, what the attacker controls, which addresses are known, and why the next instruction or allocator operation does something useful.
+Copying a payload can get you a shell. It won't explain why `system` crashes until you add one `ret`. Pwnology spends its time on that kind of detail.
 
-## Who this guide is for
+## New to pwn?
 
-No prior exploitation experience is required. Basic C, Python, and command-line familiarity will help. The early chapters explain the required assembly and ELF concepts as they become relevant; later chapters assume you have worked through the earlier labs.
+Start with ret2win. Basic C, Python, and terminal familiarity are enough; you do not need to read an x86 manual cover to cover. Assembly and ELF details show up when they answer a specific question about the target.
 
-Each section follows the same loop:
+Read a section, run the target, and inspect its state in pwndbg. When your solver fails, change one assumption at a time. The reference exploits are there after you have made an attempt.
 
-1. Understand the vulnerable code and the relevant ABI or allocator rule.
-2. Inspect the running program with pwndbg.
-3. Build a small exploit primitive, then turn it into a complete exploit.
-4. Run the solver and verify a specific success marker.
-
-> **Scope and ethics:** The included programs are intentionally vulnerable and designed for local study. Use these techniques only on systems you own, CTF challenges, or other environments where security testing is explicitly authorized.
+> **Play nice:** These programs are vulnerable on purpose. Random binaries and other people's machines are not your practice range. Keep your experiments local, in CTFs, or explicitly authorized.
 
 ## Requirements
 
@@ -217,7 +212,7 @@ All internal page and asset URLs are relative, so the site works below a reposit
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, build commands, verification, documentation conventions, and lab requirements. [AGENTS.md](AGENTS.md) documents the project invariants for coding agents.
 
-Focused corrections and improvements are welcome. Keep examples reproducible: document mitigations and runtime versions, avoid unexplained hardcoded addresses, and make lab solvers assert a target-visible result. For allocator changes, test against the exact glibc being discussed rather than assuming behavior transfers between versions.
+Found a bad offset, a stale heap assumption, or a command that no longer works? Fix it. Small, reproducible improvements are the most useful. Document the runtime, show your work, and make solvers prove the target actually did the thing. “It worked once on my machine” is not a verification strategy.
 
 ## License
 
