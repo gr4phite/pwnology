@@ -28,8 +28,8 @@ For common small sizes, glibc reuses recently freed chunks before consulting mor
 
 | Structure | Important properties |
 |---|---|
-| tcache | Per-thread; up to 7 entries per size class by default; singly linked; introduced in glibc 2.26 |
-| fastbins | Small-size singly linked lists; LIFO; historically minimal integrity checks |
+| tcache | Per-thread; traditionally 7 entries per size class by default, 16 in glibc 2.43; tunable; singly linked; introduced in glibc 2.26 |
+| fastbins | Legacy small-size singly linked lists; LIFO; present through glibc 2.42 and removed in 2.43 |
 | unsorted bin | Initial doubly linked home for many larger frees; useful libc leak through `fd`/`bk` |
 | small/large bins | More organized doubly linked size-based bins after sorting |
 
@@ -42,20 +42,27 @@ head → B → A → NULL
 
 Allocating pops the head. If you overwrite `B->fd` before those allocations, you can make a later allocation return an attacker-chosen address.
 
-## 4.3 Tcache dup: the basic double-free idea
+## 4.3 Runnable tcache dup: clear the key, then A → B → A
 
-On early tcache versions without robust double-free detection:
+On early tcache versions without robust double-free detection, freeing the same chunk twice created a self-loop. Later versions store a key in a freed entry's second user word and scan for duplicates on a later free when that key matches. The lab's UAF lets us clear that genuine key before creating an `A → B → A` cycle instead:
 
 ```text
-free(A): tcache = A
-free(A): tcache = A → A
-malloc(): returns A
-malloc(): returns A again
+allocate A, B
+free(A); free(B)       # tcache: B → A; both entries have genuine keys
+edit(A, 16 zero bytes) # clear A's old protected fd and key through the UAF
+free(A)                # key mismatch avoids the duplicate scan; tcache: A → B → A
+malloc() three times  # A, B, A
 ```
 
-Two supposedly independent allocations now alias. Writing one changes the other. If one allocation becomes a privileged object and the other remains editable, this can become a data or code-pointer overwrite.
+The solver writes `DUP_OK` through the first A and reads those bytes through the duplicate A. Two supposedly independent allocations now alias. If one allocation becomes a privileged object and the other remains editable, this can become a data or code-pointer overwrite.
 
-Newer glibc stores a per-thread tcache key in the freed chunk and scans the bin when that key matches. A UAF that clears/changes the key may bypass the immediate key check, but this does **not** make all modern double frees universally exploitable: safe-linking, alignment, count, and other checks still apply. Prefer understanding poisoning below over relying on a version-specific double-free bypass.
+Run the asserted solver:
+
+```bash
+python3 labs/exploits/tcache_dup.py
+```
+
+This is explicitly a **tcache** lesson, verified on safe-linking glibc 2.43. The key clear bypasses one duplicate-entry check; it does not make every double free exploitable. Later safe-linking, alignment, and allocator-state checks still apply, and glibc 2.42+ can scan all tcache bins when the key matches. A free diverted away from tcache does not itself install a tcache key; old second-word contents must not be confused with a newly written key.
 
 ## 4.4 Tcache poisoning without safe-linking
 
@@ -155,44 +162,24 @@ vis_heap_chunks
 
 Look for the stored XOR value, not a raw `target` pointer. Reveal it manually with the leaked key when checking your arithmetic.
 
-## 4.7 Fastbin dup: A → B → A
+## 4.7 Legacy fastbin dup: recognize A → B → A
 
-Classic fastbin code rejects only an immediate double free at the head:
+**This is historical material, not a runnable lab on current glibc.** Classic fastbin code rejected only an immediate double free at the head:
 
 ```text
 free(A); free(A)  # Detected: old head == A
-free(A); free(B); free(A)  # Old check passes because head is B
+free(A); free(B); free(A)  # Old check passed because head was B
 ```
 
-The list becomes a cycle:
+The list became a cycle:
 
 ```text
 A → B → A → ...
 ```
 
-Three allocations can therefore return `A, B, A`. The lab proves the alias by writing `FASTBIN` through the first A and reading it through the duplicate A.
+Three allocations could therefore return `A, B, A`. This required an actual fastbin list, typically with tcache disabled, full, or absent. Safe-linking versions also protected the fastbin forward pointers, although a simple cycle did not require forging a new target pointer.
 
-Run:
-
-```bash
-python3 labs/exploits/fastbin_dup.py
-```
-
-The default solver accounts for tcache:
-
-1. Allocate seven filler chunks and two target chunks A and B; free the fillers to fill that size's tcache.
-2. Free A and B; with tcache full, these frees use the fastbin. On modern glibc, clear A's retained tcache key with the UAF before freeing A again, otherwise the tcache double-free scan aborts.
-3. Free A to complete `A → B → A`; the fastbin head check passes because its head is B.
-4. Use `calloc` for allocations in this separate build so tcache's allocation/stashing path does not consume the demonstration.
-5. Allocate three chunks and prove the first and third alias.
-
-For an old no-tcache glibc such as 2.23:
-
-```bash
-python3 labs/exploits/fastbin_dup.py LEGACY
-```
-
-The `LEGACY` branch omits tcache setup. It must run against the corresponding old binary/runtime; selecting it on the host does not downgrade glibc.
+**glibc 2.43 removed fastbins and their allocation/consolidation paths.** Changing a fill count or disabling tcache cannot restore them; a small free that misses tcache proceeds through the remaining arena logic instead. Use an explicitly supplied older runtime to study this technique against a real fastbin implementation. Do not mistake an `A → B → A` cycle in tcache for fastbin duplication: the same ownership symptom can arise from different allocator state and integrity checks.
 
 ### Fastbin dup versus fastbin poisoning
 
@@ -202,7 +189,7 @@ Do not confuse a duplicated pointer with a universal arbitrary allocation: the g
 
 ## 4.8 Unsorted-bin libc leaks
 
-Free a sufficiently large non-fastbin chunk with another allocated chunk after it so it does not merge into the top of the heap. Its `fd` and `bk` commonly point into `main_arena` inside libc:
+First ensure the free can reach the unsorted bin: use a non-fastbin chunk whose size is outside the tcache range, or fill/bypass that size class's tcache before freeing it. Also keep another allocated guard chunk after it so it does not merge into the top of the heap. For an ordinary non-mmapped chunk under those conditions, its `fd` and `bk` commonly point into `main_arena` inside libc:
 
 ```text
 main arena / unsorted head ↔ freed chunk

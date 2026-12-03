@@ -8,9 +8,13 @@ Copying a payload can get you a shell. It won't explain why `system` crashes unt
 
 ## New to pwn?
 
-Start with ret2win. Basic C, Python, and terminal familiarity are enough; you do not need to read an x86 manual cover to cover. Assembly and ELF details show up when they answer a specific question about the target.
+Start with a guided first win. Basic C, Python, and terminal familiarity are enough; you do not need to read an x86 manual cover to cover. After [Setup](#setup), run:
 
-Read a section, run the target, and inspect its state in pwndbg. When your solver fails, change one assumption at a time. The reference exploits are there after you have made an attempt.
+```bash
+python3 tutorial.py guide ret2win
+```
+
+The guide begins with target inspection and disassembly, then helps you build, debug, and validate the exploit. Return to the written chapters when you need a deeper explanation. When your solver fails, change one assumption at a time. The reference exploits are there after you have made an attempt.
 
 > **Play nice:** These programs are vulnerable on purpose. Random binaries and other people's machines are not your practice range. Keep your experiments local, in CTFs, or explicitly authorized.
 
@@ -47,11 +51,12 @@ python3 labs/exploits/ret2libc.py
 python3 labs/exploits/format.py
 python3 labs/exploits/canary.py
 python3 labs/exploits/tcache.py
-python3 labs/exploits/fastbin_dup.py
+python3 labs/exploits/tcache_dup.py
 python3 labs/exploits/srop.py
+python3 labs/exploits/capstone_exploit.py
 ```
 
-Each successful exploit asserts a unique result: `RET2WIN_OK`, `RET2LIBC_OK`, `FORMAT_OK`, `CANARY_OK`, `TCACHE_OK`, `FASTBIN`, or `SROP_OK`.
+Each successful exploit asserts a unique result: `RET2WIN_OK`, `RET2LIBC_OK`, `FORMAT_OK`, `CANARY_OK`, `TCACHE_OK`, `DUP_OK`, `SROP_OK`, or `CAPSTONE_OK`.
 
 To try a solver against an authorized TCP lab service, use pwntools-style arguments:
 
@@ -87,7 +92,9 @@ If the repository is already cloned, activate `.venv` and run:
 python3 tutorial.py
 ```
 
-The workshop creates editable starters in `work/`, provides hints, runs your scripts against the real binaries, and tracks completed lessons. See the [interactive workshop guide](docs/06-workshop.md) for command-line usage and the edit–run–inspect loop.
+Use `guide` for step-by-step instruction, `step` to advance, progressive `hint` commands when stuck, and `check` to run your script against the real target. Six lessons culminate in a stripped-PIE capstone. The course map records acquired primitives, while each check explains what the target actually did and the next useful inspection.
+
+The workshop auto-saves your current lesson, step, revealed hints, attempts, and completions in `work/progress.json`. Your editable solve scripts remain in their lesson directories, and restarting resumes the saved course state. See the [interactive workshop guide](docs/06-workshop.md) for the complete command loop.
 
 ## Learning path
 
@@ -96,13 +103,16 @@ The workshop creates editable starters in `work/`, provides hints, runs your scr
 | [1. Binary and exploitation foundations](docs/01-foundations.md) | ELF layout, SysV ABI, stack frames, mitigations, reconnaissance, offset discovery | All binaries; checksec and GDB |
 | [2. Stack corruption and ROP](docs/02-stack.md) | ret2win, gadgets, ret2libc, PIE, canaries, ret2csu, pivots | `ret2win`, `ret2libc`, `canary` |
 | [3. Format-string vulnerabilities](docs/03-format-string.md) | Positional leaks, `%n` writes, arbitrary write, GOT overwrite | `format`, `canary` leak stage |
-| [4. Heap exploitation](docs/04-heap.md) | Chunk metadata, UAF, double free, tcache dup/poisoning, safe-linking, fastbin dup, unsorted-bin leaks | `tcache`, `fastbin_dup` |
-| [5. Advanced CTF techniques](docs/05-advanced.md) | SROP, ORW under seccomp, ret2dlresolve, DynELF, reliability | `srop` |
-| [6. Interactive workshop](docs/06-workshop.md) | Write, test, and debug your own solve scripts | Five guided exercises |
+| [4. Heap exploitation](docs/04-heap.md) | Chunk metadata, UAF, tcache dup/poisoning, safe-linking, legacy fastbin recognition, unsorted-bin leaks | `tcache`, `tcache_dup` |
+| [5. Advanced CTF techniques](docs/05-advanced.md) | Runnable SROP and ORW models; recognition-level ret2dlresolve and DynELF | `srop` |
+| [6. Interactive workshop](docs/06-workshop.md) | Guided inspection, exploit construction, debugging, and validation | Six guided exercises |
+| [Capstone: stripped PIE](docs/09-capstone.md) | Derive PIE and libc bases from leaks, then build a ROP chain under NX and full RELRO | `capstone` |
 | [7. Practical tips and tricks](docs/07-tips-tricks.md) | Protocol traps, ROP reliability, heap arithmetic, remote debugging | All labs |
 | [8. x86 pwn on ARM Linux](docs/08-x86-on-arm.md) | QEMU user mode, amd64 containers, gdb-multiarch | Static and dynamic targets |
 | [Pwntools cheatsheet](cheatsheets/pwntools.md) | Tubes, ELF, ROP, packing, formats, frames, cores | Copy-paste reference |
 | [Pwndbg cheatsheet](cheatsheets/pwndbg.md) | Stack, PIE, libc, heap, core-file debugging | Copy-paste reference |
+
+The capstone is the transition from guided exercises to unfamiliar targets: begin with reconnaissance rather than the source, derive both module bases, and prove control with the target-visible marker.
 
 ## The central idea
 
@@ -155,9 +165,9 @@ Then answer:
 Allocator attacks are **allocator-version attacks**, not generic C tricks:
 
 - tcache was introduced in glibc 2.26; safe-linking arrived in 2.32.
-- The classic unprotected tcache double-free and fastbin examples describe older glibc. Newer releases add key checks, safe-linking, alignment checks, and other consistency checks.
+- The classic unprotected tcache double-free and fastbin examples describe older glibc. Newer releases add key checks, safe-linking, alignment checks, and other consistency checks. glibc 2.43 removed fastbins entirely.
 - The `tcache` lab demonstrates safe-linking-aware poisoning on modern glibc. It deliberately leaks the heap key and uses a fixed two-chunk layout.
-- The `fastbin_dup` solver uses an `A → B → A` free pattern. Its default path fills tcache and uses `calloc`; `LEGACY` selects the old no-tcache sequence.
+- The `tcache_dup` solver clears a genuine tcache key through the UAF before creating an `A → B → A` tcache cycle. It proves duplicate ownership with `DUP_OK`; it does not claim to demonstrate a fastbin.
 - Never copy a `main_arena`, hook, one-gadget, or unsorted-bin delta from a tutorial into an unknown libc. Derive it from the target's exact file.
 
 ## Repository layout

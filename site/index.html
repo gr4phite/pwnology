@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Start with a 32-byte stack overflow. End up forging tcache links and signal frames.">
+  <meta name="description" content="Start with a guided stack overflow. Finish by exploiting a stripped PIE target.">
   <meta name="generator" content="site/build.py">
   <title>Pwnology · Pwnology</title>
   <script>
@@ -36,7 +36,7 @@
     <aside class="sidebar" id="sidebar" aria-label="Tutorial navigation">
       <label class="nav-filter-label" for="nav-filter">Find a page</label>
       <input class="nav-filter" id="nav-filter" type="search" placeholder="Filter topics…" autocomplete="off">
-      <nav><section class="nav-group"><h2>Start here</h2><a class="nav-link active" href="index.html" aria-current="page"><span>Pwnology</span></a></section><section class="nav-group"><h2>Chapters</h2><a class="nav-link" href="foundations.html"><span>Binary foundations</span></a><a class="nav-link" href="stack.html"><span>Stack corruption &amp; ROP</span></a><a class="nav-link" href="format-string.html"><span>Format strings</span></a><a class="nav-link" href="heap.html"><span>Heap exploitation</span></a><a class="nav-link" href="advanced.html"><span>SROP &amp; seccomp</span></a></section><section class="nav-group"><h2>Practice</h2><a class="nav-link" href="workshop.html"><span>Interactive workshop</span></a></section><section class="nav-group"><h2>Field guides</h2><a class="nav-link" href="tips-tricks.html"><span>Practical tips &amp; tricks</span></a><a class="nav-link" href="x86-on-arm.html"><span>x86 pwn on ARM Linux</span></a></section><section class="nav-group"><h2>Reference</h2><a class="nav-link" href="pwntools.html"><span>Pwntools cheatsheet</span></a><a class="nav-link" href="pwndbg.html"><span>Pwndbg cheatsheet</span></a></section></nav>
+      <nav><section class="nav-group"><h2>Start here</h2><a class="nav-link active" href="index.html" aria-current="page"><span>Pwnology</span></a></section><section class="nav-group"><h2>Chapters</h2><a class="nav-link" href="foundations.html"><span>Binary foundations</span><small>Chapter 1</small></a><a class="nav-link" href="stack.html"><span>Stack corruption &amp; ROP</span><small>Chapter 2</small></a><a class="nav-link" href="format-string.html"><span>Format strings</span><small>Chapter 3</small></a><a class="nav-link" href="heap.html"><span>Heap exploitation</span><small>Chapter 4</small></a><a class="nav-link" href="advanced.html"><span>SROP &amp; seccomp</span><small>Chapter 5</small></a></section><section class="nav-group"><h2>Practice</h2><a class="nav-link" href="workshop.html"><span>Interactive workshop</span><small>Practice</small></a><a class="nav-link" href="capstone.html"><span>Capstone: stripped PIE</span><small>Capstone</small></a></section><section class="nav-group"><h2>Field guides</h2><a class="nav-link" href="tips-tricks.html"><span>Practical tips &amp; tricks</span></a><a class="nav-link" href="x86-on-arm.html"><span>x86 pwn on ARM Linux</span></a></section><section class="nav-group"><h2>Reference</h2><a class="nav-link" href="pwntools.html"><span>Pwntools cheatsheet</span></a><a class="nav-link" href="pwndbg.html"><span>Pwndbg cheatsheet</span></a></section></nav>
       <div class="sidebar-note"><strong>Stuck on a crash?</strong><br>Open the chapter, inspect the target, then ask for a hint.</div>
     </aside>
     <main class="content" id="content">
@@ -46,15 +46,18 @@
       </div>
       <header class="page-header">
         <h1>Pwnology</h1>
-        <p>Start with a 32-byte stack overflow. End up forging tcache links and signal frames.</p>
+        <p>Start with a guided stack overflow. Finish by exploiting a stripped PIE target.</p>
       </header>
       <article class="markdown-body">
 <p><strong>Write the exploit. Then explain every qword.</strong></p>
 <p>The first target overflows a 32-byte stack buffer. Later targets involve forged tcache links and signal frames. Each one includes source, build flags, and a pwntools solver with an assertion at the end.</p>
 <p>Copying a payload can get you a shell. It won't explain why <code>system</code> crashes until you add one <code>ret</code>. Pwnology spends its time on that kind of detail.</p>
 <h2 id="new-to-pwn">New to pwn?<a class="headerlink" href="#new-to-pwn" title="Permanent link">&para;</a></h2>
-<p>Start with ret2win. Basic C, Python, and terminal familiarity are enough; you do not need to read an x86 manual cover to cover. Assembly and ELF details show up when they answer a specific question about the target.</p>
-<p>Read a section, run the target, and inspect its state in pwndbg. When your solver fails, change one assumption at a time. The reference exploits are there after you have made an attempt.</p>
+<p>Start with a guided first win. Basic C, Python, and terminal familiarity are enough; you do not need to read an x86 manual cover to cover. After <a href="#setup">Setup</a>, run:</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>tutorial.py<span class="w"> </span>guide<span class="w"> </span>ret2win
+</code></pre></div>
+
+<p>The guide begins with target inspection and disassembly, then helps you build, debug, and validate the exploit. Return to the written chapters when you need a deeper explanation. When your solver fails, change one assumption at a time. The reference exploits are there after you have made an attempt.</p>
 <blockquote>
 <p><strong>Play nice:</strong> These programs are vulnerable on purpose. Random binaries and other people's machines are not your practice range. Keep your experiments local, in CTFs, or explicitly authorized.</p>
 </blockquote>
@@ -73,7 +76,7 @@
 python3<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>.venv
 <span class="nb">source</span><span class="w"> </span>.venv/bin/activate
 python3<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>requirements.txt
-make<span class="w"> </span>-C<span class="w"> </span>labs<span class="w"> </span>-j<span class="s2">&quot;</span><span class="k">$(</span>nproc<span class="k">)</span><span class="s2">&quot;</span>
+make<span class="w"> </span>-C<span class="w"> </span>labs<span class="w"> </span>-j<span class="s2">"</span><span class="k">$(</span>nproc<span class="k">)</span><span class="s2">"</span>
 make<span class="w"> </span>-C<span class="w"> </span>labs<span class="w"> </span>check
 </code></pre></div>
 
@@ -84,11 +87,12 @@ python3<span class="w"> </span>labs/exploits/ret2libc.py
 python3<span class="w"> </span>labs/exploits/format.py
 python3<span class="w"> </span>labs/exploits/canary.py
 python3<span class="w"> </span>labs/exploits/tcache.py
-python3<span class="w"> </span>labs/exploits/fastbin_dup.py
+python3<span class="w"> </span>labs/exploits/tcache_dup.py
 python3<span class="w"> </span>labs/exploits/srop.py
+python3<span class="w"> </span>labs/exploits/capstone_exploit.py
 </code></pre></div>
 
-<p>Each successful exploit asserts a unique result: <code>RET2WIN_OK</code>, <code>RET2LIBC_OK</code>, <code>FORMAT_OK</code>, <code>CANARY_OK</code>, <code>TCACHE_OK</code>, <code>FASTBIN</code>, or <code>SROP_OK</code>.</p>
+<p>Each successful exploit asserts a unique result: <code>RET2WIN_OK</code>, <code>RET2LIBC_OK</code>, <code>FORMAT_OK</code>, <code>CANARY_OK</code>, <code>TCACHE_OK</code>, <code>DUP_OK</code>, <code>SROP_OK</code>, or <code>CAPSTONE_OK</code>.</p>
 <p>To try a solver against an authorized TCP lab service, use pwntools-style arguments:</p>
 <div class="highlight"><pre><span></span><code>python3<span class="w"> </span>labs/exploits/ret2win.py<span class="w"> </span>REMOTE<span class="w"> </span><span class="nv">HOST</span><span class="o">=</span><span class="m">127</span>.0.0.1<span class="w"> </span><span class="nv">PORT</span><span class="o">=</span><span class="m">9000</span>
 python3<span class="w"> </span>labs/exploits/ret2libc.py<span class="w"> </span>REMOTE<span class="w"> </span><span class="nv">HOST</span><span class="o">=</span><span class="m">127</span>.0.0.1<span class="w"> </span><span class="nv">PORT</span><span class="o">=</span><span class="m">9000</span><span class="w"> </span><span class="se">\</span>
@@ -111,7 +115,8 @@ python3<span class="w"> </span>labs/exploits/ret2libc.py<span class="w"> </span>
 <div class="highlight"><pre><span></span><code>python3<span class="w"> </span>tutorial.py
 </code></pre></div>
 
-<p>The workshop creates editable starters in <code>work/</code>, provides hints, runs your scripts against the real binaries, and tracks completed lessons. See the <a href="workshop.html">interactive workshop guide</a> for command-line usage and the edit–run–inspect loop.</p>
+<p>Use <code>guide</code> for step-by-step instruction, <code>step</code> to advance, progressive <code>hint</code> commands when stuck, and <code>check</code> to run your script against the real target. Six lessons culminate in a stripped-PIE capstone. The course map records acquired primitives, while each check explains what the target actually did and the next useful inspection.</p>
+<p>The workshop auto-saves your current lesson, step, revealed hints, attempts, and completions in <code>work/progress.json</code>. Your editable solve scripts remain in their lesson directories, and restarting resumes the saved course state. See the <a href="workshop.html">interactive workshop guide</a> for the complete command loop.</p>
 <h2 id="learning-path">Learning path<a class="headerlink" href="#learning-path" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -139,18 +144,23 @@ python3<span class="w"> </span>labs/exploits/ret2libc.py<span class="w"> </span>
 </tr>
 <tr>
 <td><a href="heap.html">4. Heap exploitation</a></td>
-<td>Chunk metadata, UAF, double free, tcache dup/poisoning, safe-linking, fastbin dup, unsorted-bin leaks</td>
-<td><code>tcache</code>, <code>fastbin_dup</code></td>
+<td>Chunk metadata, UAF, tcache dup/poisoning, safe-linking, legacy fastbin recognition, unsorted-bin leaks</td>
+<td><code>tcache</code>, <code>tcache_dup</code></td>
 </tr>
 <tr>
 <td><a href="advanced.html">5. Advanced CTF techniques</a></td>
-<td>SROP, ORW under seccomp, ret2dlresolve, DynELF, reliability</td>
+<td>Runnable SROP and ORW models; recognition-level ret2dlresolve and DynELF</td>
 <td><code>srop</code></td>
 </tr>
 <tr>
 <td><a href="workshop.html">6. Interactive workshop</a></td>
-<td>Write, test, and debug your own solve scripts</td>
-<td>Five guided exercises</td>
+<td>Guided inspection, exploit construction, debugging, and validation</td>
+<td>Six guided exercises</td>
+</tr>
+<tr>
+<td><a href="capstone.html">Capstone: stripped PIE</a></td>
+<td>Derive PIE and libc bases from leaks, then build a ROP chain under NX and full RELRO</td>
+<td><code>capstone</code></td>
 </tr>
 <tr>
 <td><a href="tips-tricks.html">7. Practical tips and tricks</a></td>
@@ -174,6 +184,7 @@ python3<span class="w"> </span>labs/exploits/ret2libc.py<span class="w"> </span>
 </tr>
 </tbody>
 </table>
+<p>The capstone is the transition from guided exercises to unfamiliar targets: begin with reconnaissance rather than the source, derive both module bases, and prove control with the target-visible marker.</p>
 <h2 id="the-central-idea">The central idea<a class="headerlink" href="#the-central-idea" title="Permanent link">&para;</a></h2>
 <p>An exploit is a chain of <strong>primitives</strong>, not a magic payload:</p>
 <ol>
@@ -268,9 +279,9 @@ strings<span class="w"> </span>-a<span class="w"> </span>-t<span class="w"> </sp
 <p>Allocator attacks are <strong>allocator-version attacks</strong>, not generic C tricks:</p>
 <ul>
 <li>tcache was introduced in glibc 2.26; safe-linking arrived in 2.32.</li>
-<li>The classic unprotected tcache double-free and fastbin examples describe older glibc. Newer releases add key checks, safe-linking, alignment checks, and other consistency checks.</li>
+<li>The classic unprotected tcache double-free and fastbin examples describe older glibc. Newer releases add key checks, safe-linking, alignment checks, and other consistency checks. glibc 2.43 removed fastbins entirely.</li>
 <li>The <code>tcache</code> lab demonstrates safe-linking-aware poisoning on modern glibc. It deliberately leaks the heap key and uses a fixed two-chunk layout.</li>
-<li>The <code>fastbin_dup</code> solver uses an <code>A → B → A</code> free pattern. Its default path fills tcache and uses <code>calloc</code>; <code>LEGACY</code> selects the old no-tcache sequence.</li>
+<li>The <code>tcache_dup</code> solver clears a genuine tcache key through the UAF before creating an <code>A → B → A</code> tcache cycle. It proves duplicate ownership with <code>DUP_OK</code>; it does not claim to demonstrate a fastbin.</li>
 <li>Never copy a <code>main_arena</code>, hook, one-gadget, or unsorted-bin delta from a tutorial into an unknown libc. Derive it from the target's exact file.</li>
 </ul>
 <h2 id="repository-layout">Repository layout<a class="headerlink" href="#repository-layout" title="Permanent link">&para;</a></h2>

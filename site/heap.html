@@ -36,7 +36,7 @@
     <aside class="sidebar" id="sidebar" aria-label="Tutorial navigation">
       <label class="nav-filter-label" for="nav-filter">Find a page</label>
       <input class="nav-filter" id="nav-filter" type="search" placeholder="Filter topics…" autocomplete="off">
-      <nav><section class="nav-group"><h2>Start here</h2><a class="nav-link" href="index.html"><span>Pwnology</span></a></section><section class="nav-group"><h2>Chapters</h2><a class="nav-link" href="foundations.html"><span>Binary foundations</span></a><a class="nav-link" href="stack.html"><span>Stack corruption &amp; ROP</span></a><a class="nav-link" href="format-string.html"><span>Format strings</span></a><a class="nav-link active" href="heap.html" aria-current="page"><span>Heap exploitation</span></a><a class="nav-link" href="advanced.html"><span>SROP &amp; seccomp</span></a></section><section class="nav-group"><h2>Practice</h2><a class="nav-link" href="workshop.html"><span>Interactive workshop</span></a></section><section class="nav-group"><h2>Field guides</h2><a class="nav-link" href="tips-tricks.html"><span>Practical tips &amp; tricks</span></a><a class="nav-link" href="x86-on-arm.html"><span>x86 pwn on ARM Linux</span></a></section><section class="nav-group"><h2>Reference</h2><a class="nav-link" href="pwntools.html"><span>Pwntools cheatsheet</span></a><a class="nav-link" href="pwndbg.html"><span>Pwndbg cheatsheet</span></a></section></nav>
+      <nav><section class="nav-group"><h2>Start here</h2><a class="nav-link" href="index.html"><span>Pwnology</span></a></section><section class="nav-group"><h2>Chapters</h2><a class="nav-link" href="foundations.html"><span>Binary foundations</span><small>Chapter 1</small></a><a class="nav-link" href="stack.html"><span>Stack corruption &amp; ROP</span><small>Chapter 2</small></a><a class="nav-link" href="format-string.html"><span>Format strings</span><small>Chapter 3</small></a><a class="nav-link active" href="heap.html" aria-current="page"><span>Heap exploitation</span><small>Chapter 4</small></a><a class="nav-link" href="advanced.html"><span>SROP &amp; seccomp</span><small>Chapter 5</small></a></section><section class="nav-group"><h2>Practice</h2><a class="nav-link" href="workshop.html"><span>Interactive workshop</span><small>Practice</small></a><a class="nav-link" href="capstone.html"><span>Capstone: stripped PIE</span><small>Capstone</small></a></section><section class="nav-group"><h2>Field guides</h2><a class="nav-link" href="tips-tricks.html"><span>Practical tips &amp; tricks</span></a><a class="nav-link" href="x86-on-arm.html"><span>x86 pwn on ARM Linux</span></a></section><section class="nav-group"><h2>Reference</h2><a class="nav-link" href="pwntools.html"><span>Pwntools cheatsheet</span></a><a class="nav-link" href="pwndbg.html"><span>Pwndbg cheatsheet</span></a></section></nav>
       <div class="sidebar-note"><strong>Stuck on a crash?</strong><br>Open the chapter, inspect the target, then ask for a hint.</div>
     </aside>
     <main class="content" id="content">
@@ -103,11 +103,11 @@
 <tbody>
 <tr>
 <td>tcache</td>
-<td>Per-thread; up to 7 entries per size class by default; singly linked; introduced in glibc 2.26</td>
+<td>Per-thread; traditionally 7 entries per size class by default, 16 in glibc 2.43; tunable; singly linked; introduced in glibc 2.26</td>
 </tr>
 <tr>
 <td>fastbins</td>
-<td>Small-size singly linked lists; LIFO; historically minimal integrity checks</td>
+<td>Legacy small-size singly linked lists; LIFO; present through glibc 2.42 and removed in 2.43</td>
 </tr>
 <tr>
 <td>unsorted bin</td>
@@ -125,16 +125,21 @@
 </code></pre></div>
 
 <p>Allocating pops the head. If you overwrite <code>B-&gt;fd</code> before those allocations, you can make a later allocation return an attacker-chosen address.</p>
-<h2 id="43-tcache-dup-the-basic-double-free-idea">4.3 Tcache dup: the basic double-free idea<a class="headerlink" href="#43-tcache-dup-the-basic-double-free-idea" title="Permanent link">&para;</a></h2>
-<p>On early tcache versions without robust double-free detection:</p>
-<div class="highlight"><pre><span></span><code>free(A): tcache = A
-free(A): tcache = A → A
-malloc(): returns A
-malloc(): returns A again
+<h2 id="43-runnable-tcache-dup-clear-the-key-then-a-b-a">4.3 Runnable tcache dup: clear the key, then A → B → A<a class="headerlink" href="#43-runnable-tcache-dup-clear-the-key-then-a-b-a" title="Permanent link">&para;</a></h2>
+<p>On early tcache versions without robust double-free detection, freeing the same chunk twice created a self-loop. Later versions store a key in a freed entry's second user word and scan for duplicates on a later free when that key matches. The lab's UAF lets us clear that genuine key before creating an <code>A → B → A</code> cycle instead:</p>
+<div class="highlight"><pre><span></span><code>allocate A, B
+free(A); free(B)       # tcache: B → A; both entries have genuine keys
+edit(A, 16 zero bytes) # clear A's old protected fd and key through the UAF
+free(A)                # key mismatch avoids the duplicate scan; tcache: A → B → A
+malloc() three times  # A, B, A
 </code></pre></div>
 
-<p>Two supposedly independent allocations now alias. Writing one changes the other. If one allocation becomes a privileged object and the other remains editable, this can become a data or code-pointer overwrite.</p>
-<p>Newer glibc stores a per-thread tcache key in the freed chunk and scans the bin when that key matches. A UAF that clears/changes the key may bypass the immediate key check, but this does <strong>not</strong> make all modern double frees universally exploitable: safe-linking, alignment, count, and other checks still apply. Prefer understanding poisoning below over relying on a version-specific double-free bypass.</p>
+<p>The solver writes <code>DUP_OK</code> through the first A and reads those bytes through the duplicate A. Two supposedly independent allocations now alias. If one allocation becomes a privileged object and the other remains editable, this can become a data or code-pointer overwrite.</p>
+<p>Run the asserted solver:</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>labs/exploits/tcache_dup.py
+</code></pre></div>
+
+<p>This is explicitly a <strong>tcache</strong> lesson, verified on safe-linking glibc 2.43. The key clear bypasses one duplicate-entry check; it does not make every double free exploitable. Later safe-linking, alignment, and allocator-state checks still apply, and glibc 2.42+ can scan all tcache bins when the key matches. A free diverted away from tcache does not itself install a tcache key; old second-word contents must not be confused with a newly written key.</p>
 <h2 id="44-tcache-poisoning-without-safe-linking">4.4 Tcache poisoning without safe-linking<a class="headerlink" href="#44-tcache-poisoning-without-safe-linking" title="Permanent link">&para;</a></h2>
 <p>Suppose the bin contains <code>B → A</code>, and you have a UAF write to <code>B</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="o">*</span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="o">*</span><span class="p">)</span><span class="n">B</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">target</span><span class="p">;</span>
@@ -169,7 +174,7 @@ heap_key  = stored_fd
 <h3 id="step-1-leak-the-heap-key">Step 1: leak the heap key<a class="headerlink" href="#step-1-leak-the-heap-key" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><span class="n">add</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>          <span class="c1"># A, request size 0x80</span>
 <span class="n">free</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
-<span class="n">heap_key</span> <span class="o">=</span> <span class="n">u64</span><span class="p">(</span><span class="n">show</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>  <span class="c1"># A&#39;s protected fd is NULL ^ (A &gt;&gt; 12)</span>
+<span class="n">heap_key</span> <span class="o">=</span> <span class="n">u64</span><span class="p">(</span><span class="n">show</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>  <span class="c1"># A's protected fd is NULL ^ (A &gt;&gt; 12)</span>
 </code></pre></div>
 
 <p>The program's <code>show</code> reads 8 bytes even after <code>free</code>, exposing the protected pointer.</p>
@@ -202,39 +207,23 @@ vis_heap_chunks
 </code></pre></div>
 
 <p>Look for the stored XOR value, not a raw <code>target</code> pointer. Reveal it manually with the leaked key when checking your arithmetic.</p>
-<h2 id="47-fastbin-dup-a-b-a">4.7 Fastbin dup: A → B → A<a class="headerlink" href="#47-fastbin-dup-a-b-a" title="Permanent link">&para;</a></h2>
-<p>Classic fastbin code rejects only an immediate double free at the head:</p>
+<h2 id="47-legacy-fastbin-dup-recognize-a-b-a">4.7 Legacy fastbin dup: recognize A → B → A<a class="headerlink" href="#47-legacy-fastbin-dup-recognize-a-b-a" title="Permanent link">&para;</a></h2>
+<p><strong>This is historical material, not a runnable lab on current glibc.</strong> Classic fastbin code rejected only an immediate double free at the head:</p>
 <div class="highlight"><pre><span></span><code>free(A); free(A)  # Detected: old head == A
-free(A); free(B); free(A)  # Old check passes because head is B
+free(A); free(B); free(A)  # Old check passed because head was B
 </code></pre></div>
 
-<p>The list becomes a cycle:</p>
+<p>The list became a cycle:</p>
 <div class="highlight"><pre><span></span><code>A → B → A → ...
 </code></pre></div>
 
-<p>Three allocations can therefore return <code>A, B, A</code>. The lab proves the alias by writing <code>FASTBIN</code> through the first A and reading it through the duplicate A.</p>
-<p>Run:</p>
-<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>labs/exploits/fastbin_dup.py
-</code></pre></div>
-
-<p>The default solver accounts for tcache:</p>
-<ol>
-<li>Allocate seven filler chunks and two target chunks A and B; free the fillers to fill that size's tcache.</li>
-<li>Free A and B; with tcache full, these frees use the fastbin. On modern glibc, clear A's retained tcache key with the UAF before freeing A again, otherwise the tcache double-free scan aborts.</li>
-<li>Free A to complete <code>A → B → A</code>; the fastbin head check passes because its head is B.</li>
-<li>Use <code>calloc</code> for allocations in this separate build so tcache's allocation/stashing path does not consume the demonstration.</li>
-<li>Allocate three chunks and prove the first and third alias.</li>
-</ol>
-<p>For an old no-tcache glibc such as 2.23:</p>
-<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>labs/exploits/fastbin_dup.py<span class="w"> </span>LEGACY
-</code></pre></div>
-
-<p>The <code>LEGACY</code> branch omits tcache setup. It must run against the corresponding old binary/runtime; selecting it on the host does not downgrade glibc.</p>
+<p>Three allocations could therefore return <code>A, B, A</code>. This required an actual fastbin list, typically with tcache disabled, full, or absent. Safe-linking versions also protected the fastbin forward pointers, although a simple cycle did not require forging a new target pointer.</p>
+<p><strong>glibc 2.43 removed fastbins and their allocation/consolidation paths.</strong> Changing a fill count or disabling tcache cannot restore them; a small free that misses tcache proceeds through the remaining arena logic instead. Use an explicitly supplied older runtime to study this technique against a real fastbin implementation. Do not mistake an <code>A → B → A</code> cycle in tcache for fastbin duplication: the same ownership symptom can arise from different allocator state and integrity checks.</p>
 <h3 id="fastbin-dup-versus-fastbin-poisoning">Fastbin dup versus fastbin poisoning<a class="headerlink" href="#fastbin-dup-versus-fastbin-poisoning" title="Permanent link">&para;</a></h3>
 <p>Dup creates duplicate allocations. A related attack overwrites a fastbin <code>fd</code> so a future allocation lands near a chosen target. On safe-linking glibc, that also needs the position key and encoded pointer. The allocator may check that the victim's chunk size matches the fastbin class and that addresses are aligned. A fake target therefore often needs a suitable fake <code>size</code> field nearby.</p>
 <p>Do not confuse a duplicated pointer with a universal arbitrary allocation: the goal determines which primitive is useful.</p>
 <h2 id="48-unsorted-bin-libc-leaks">4.8 Unsorted-bin libc leaks<a class="headerlink" href="#48-unsorted-bin-libc-leaks" title="Permanent link">&para;</a></h2>
-<p>Free a sufficiently large non-fastbin chunk with another allocated chunk after it so it does not merge into the top of the heap. Its <code>fd</code> and <code>bk</code> commonly point into <code>main_arena</code> inside libc:</p>
+<p>First ensure the free can reach the unsorted bin: use a non-fastbin chunk whose size is outside the tcache range, or fill/bypass that size class's tcache before freeing it. Also keep another allocated guard chunk after it so it does not merge into the top of the heap. For an ordinary non-mmapped chunk under those conditions, its <code>fd</code> and <code>bk</code> commonly point into <code>main_arena</code> inside libc:</p>
 <div class="highlight"><pre><span></span><code>main arena / unsorted head ↔ freed chunk
 </code></pre></div>
 
@@ -308,7 +297,7 @@ free(A); free(B); free(A)  # Old check passes because head is B
 <ul>
 <li><a href="#41-understand-the-allocator-object-first">4.1 Understand the allocator object first</a></li>
 <li><a href="#42-tcache-and-fastbins-are-singly-linked-caches">4.2 Tcache and fastbins are singly linked caches</a></li>
-<li><a href="#43-tcache-dup-the-basic-double-free-idea">4.3 Tcache dup: the basic double-free idea</a></li>
+<li><a href="#43-runnable-tcache-dup-clear-the-key-then-a-b-a">4.3 Runnable tcache dup: clear the key, then A → B → A</a></li>
 <li><a href="#44-tcache-poisoning-without-safe-linking">4.4 Tcache poisoning without safe-linking</a></li>
 <li><a href="#45-safe-linking-why-modern-exploits-need-a-heap-leak">4.5 Safe-linking: why modern exploits need a heap leak</a></li>
 <li><a href="#46-runnable-safe-linking-tcache-poisoning">4.6 Runnable safe-linking tcache poisoning</a><ul>
@@ -317,7 +306,7 @@ free(A); free(B); free(A)  # Old check passes because head is B
 <li><a href="#step-3-overwrite-bs-protected-fd">Step 3: overwrite B's protected fd</a></li>
 </ul>
 </li>
-<li><a href="#47-fastbin-dup-a-b-a">4.7 Fastbin dup: A → B → A</a><ul>
+<li><a href="#47-legacy-fastbin-dup-recognize-a-b-a">4.7 Legacy fastbin dup: recognize A → B → A</a><ul>
 <li><a href="#fastbin-dup-versus-fastbin-poisoning">Fastbin dup versus fastbin poisoning</a></li>
 </ul>
 </li>

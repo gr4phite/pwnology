@@ -28,7 +28,7 @@ class Page:
 
 PAGES = [
     Page("README.md", "index", "Pwnology", "Start here",
-         "Start with a 32-byte stack overflow. End up forging tcache links and signal frames."),
+         "Start with a guided stack overflow. Finish by exploiting a stripped PIE target."),
     Page("docs/01-foundations.md", "foundations", "Binary foundations", "Chapter 1",
          "The ELF, stack, calling-convention, and mitigation model behind every later exploit."),
     Page("docs/02-stack.md", "stack", "Stack corruption & ROP", "Chapter 2",
@@ -40,7 +40,9 @@ PAGES = [
     Page("docs/05-advanced.md", "advanced", "SROP & seccomp", "Chapter 5",
          "Forge signal frames when gadgets are scarce and use ORW when execve is unavailable."),
     Page("docs/06-workshop.md", "workshop", "Interactive workshop", "Practice",
-         "Write your own pwntools solvers, run them against real targets, and track your progress."),
+         "Follow guided steps, write your own solvers, and resume auto-saved progress."),
+    Page("docs/09-capstone.md", "capstone", "Capstone: stripped PIE", "Capstone",
+         "Combine reconnaissance, PIE and libc leaks, and ROP against a less cooperative target."),
     Page("docs/07-tips-tricks.md", "tips-tricks", "Practical tips & tricks", "Field guide",
          "Debug payloads, protocols, addresses, heap state, and remote-runtime mismatches methodically."),
     Page("docs/08-x86-on-arm.md", "x86-on-arm", "x86 pwn on ARM Linux", "Platform guide",
@@ -80,7 +82,7 @@ def navigation(active: Page) -> str:
         links = []
         for page in PAGES:
             group = {
-                "Start here": "Start here", "Practice": "Practice",
+                "Start here": "Start here", "Practice": "Practice", "Capstone": "Practice",
                 "Field guide": "Field guides", "Platform guide": "Field guides",
                 "Reference": "Reference",
             }.get(page.section, "Chapters")
@@ -88,9 +90,11 @@ def navigation(active: Page) -> str:
                 continue
             current = ' aria-current="page"' if page == active else ""
             class_name = "nav-link active" if page == active else "nav-link"
+            show_detail = page.section.startswith("Chapter ") or page.slug in {"workshop", "capstone"}
+            detail = f'<small>{escape(page.section)}</small>' if show_detail else ""
             links.append(
                 f'<a class="{class_name}" href="{page.slug}.html"{current}>'
-                f'<span>{escape(page.title)}</span></a>'
+                f'<span>{escape(page.title)}</span>{detail}</a>'
             )
         groups.append(
             f'<section class="nav-group"><h2>{section}</h2>{"".join(links)}</section>'
@@ -201,9 +205,10 @@ BOOTSTRAP_TEMPLATE = r'''#!/usr/bin/env bash
 # Pwnology bootstrap — MIT licensed; no clone or root access required.
 set -euo pipefail
 
-log() { printf '\n[pwnology] %s\n' "$*"; }
+log() { printf '\n[pwnology] ==> %s\n' "$*"; }
 die() { printf '\n[pwnology] error: %s\n' "$*" >&2; exit 1; }
 
+printf '[pwnology] Write the exploit. Then explain every qword.\n'
 [[ "$(uname -s)" == "Linux" ]] || die "The workshop requires Linux."
 case "$(uname -m)" in
   x86_64|amd64) ;;
@@ -220,27 +225,30 @@ stage="$(mktemp -d "${TMPDIR:-/tmp}/pwnology.XXXXXXXX")"
 trap 'rm -rf -- "$stage"' EXIT
 mkdir -p -- "$stage" "$install_root"
 
-log "Unpacking the self-contained workshop into $install_root"
+log "[1/4] Unpacking the self-contained workshop into $install_root"
 base64 --decode <<'PWNOLOGY_ARCHIVE' | tar -xz -C "$stage"
 __PWN_PAYLOAD__
 PWNOLOGY_ARCHIVE
 cp -R -- "$stage"/. "$install_root"/
 
 if [[ ! -x "$install_root/.venv/bin/python" ]]; then
-  log "Creating an isolated Python environment"
+  log "[2/4] Creating an isolated Python environment"
   python3 -m venv "$install_root/.venv"
+else
+  log "[2/4] Using the existing isolated Python environment"
 fi
 
-log "Installing pinned-major Python dependencies"
+log "[3/4] Installing the declared Python dependencies"
 "$install_root/.venv/bin/python" -m pip install --no-input \
   --disable-pip-version-check -r "$install_root/requirements.txt"
 
 jobs=1
 if command -v nproc >/dev/null 2>&1; then jobs="$(nproc)"; fi
-log "Building the intentionally vulnerable labs"
+log "[4/4] Building the intentionally vulnerable labs"
 make -C "$install_root/labs" -j"$jobs"
 
-log "Starting the workshop. Your solve scripts remain in $install_root/work"
+log "Ready. Solve scripts and course progress stay in $install_root/work"
+log "Entering the workshop; type 'guide' for your next checkpoint"
 cd "$install_root"
 if [[ $# -eq 0 && -r /dev/tty ]]; then
   "$install_root/.venv/bin/python" tutorial.py < /dev/tty

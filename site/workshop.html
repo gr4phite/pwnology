@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Write your own pwntools solvers, run them against real targets, and track your progress.">
+  <meta name="description" content="Follow guided steps, write your own solvers, and resume auto-saved progress.">
   <meta name="generator" content="site/build.py">
   <title>Interactive workshop · Pwnology</title>
   <script>
@@ -36,7 +36,7 @@
     <aside class="sidebar" id="sidebar" aria-label="Tutorial navigation">
       <label class="nav-filter-label" for="nav-filter">Find a page</label>
       <input class="nav-filter" id="nav-filter" type="search" placeholder="Filter topics…" autocomplete="off">
-      <nav><section class="nav-group"><h2>Start here</h2><a class="nav-link" href="index.html"><span>Pwnology</span></a></section><section class="nav-group"><h2>Chapters</h2><a class="nav-link" href="foundations.html"><span>Binary foundations</span></a><a class="nav-link" href="stack.html"><span>Stack corruption &amp; ROP</span></a><a class="nav-link" href="format-string.html"><span>Format strings</span></a><a class="nav-link" href="heap.html"><span>Heap exploitation</span></a><a class="nav-link" href="advanced.html"><span>SROP &amp; seccomp</span></a></section><section class="nav-group"><h2>Practice</h2><a class="nav-link active" href="workshop.html" aria-current="page"><span>Interactive workshop</span></a></section><section class="nav-group"><h2>Field guides</h2><a class="nav-link" href="tips-tricks.html"><span>Practical tips &amp; tricks</span></a><a class="nav-link" href="x86-on-arm.html"><span>x86 pwn on ARM Linux</span></a></section><section class="nav-group"><h2>Reference</h2><a class="nav-link" href="pwntools.html"><span>Pwntools cheatsheet</span></a><a class="nav-link" href="pwndbg.html"><span>Pwndbg cheatsheet</span></a></section></nav>
+      <nav><section class="nav-group"><h2>Start here</h2><a class="nav-link" href="index.html"><span>Pwnology</span></a></section><section class="nav-group"><h2>Chapters</h2><a class="nav-link" href="foundations.html"><span>Binary foundations</span><small>Chapter 1</small></a><a class="nav-link" href="stack.html"><span>Stack corruption &amp; ROP</span><small>Chapter 2</small></a><a class="nav-link" href="format-string.html"><span>Format strings</span><small>Chapter 3</small></a><a class="nav-link" href="heap.html"><span>Heap exploitation</span><small>Chapter 4</small></a><a class="nav-link" href="advanced.html"><span>SROP &amp; seccomp</span><small>Chapter 5</small></a></section><section class="nav-group"><h2>Practice</h2><a class="nav-link active" href="workshop.html" aria-current="page"><span>Interactive workshop</span><small>Practice</small></a><a class="nav-link" href="capstone.html"><span>Capstone: stripped PIE</span><small>Capstone</small></a></section><section class="nav-group"><h2>Field guides</h2><a class="nav-link" href="tips-tricks.html"><span>Practical tips &amp; tricks</span></a><a class="nav-link" href="x86-on-arm.html"><span>x86 pwn on ARM Linux</span></a></section><section class="nav-group"><h2>Reference</h2><a class="nav-link" href="pwntools.html"><span>Pwntools cheatsheet</span></a><a class="nav-link" href="pwndbg.html"><span>Pwndbg cheatsheet</span></a></section></nav>
       <div class="sidebar-note"><strong>Stuck on a crash?</strong><br>Open the chapter, inspect the target, then ask for a hint.</div>
     </aside>
     <main class="content" id="content">
@@ -46,10 +46,10 @@
       </div>
       <header class="page-header">
         <h1>Interactive workshop</h1>
-        <p>Write your own pwntools solvers, run them against real targets, and track your progress.</p>
+        <p>Follow guided steps, write your own solvers, and resume auto-saved progress.</p>
       </header>
       <article class="markdown-body">
-<p>The written chapters explain the techniques; the workshop makes you apply them. It creates incomplete pwntools scripts, runs them against the actual lab binaries, and records which lessons you have completed.</p>
+<p>The written chapters explain the techniques; the workshop turns them into six guided exploit exercises. It starts with target inspection and disassembly, helps you construct and debug each payload, and runs your editable script against the actual lab binary. Completion requires the target-visible success marker, not just a script that exits cleanly.</p>
 <p>There is no browser interface or extra TUI dependency. The workshop is a small command loop that works in a normal terminal and over SSH.</p>
 <h2 id="run-without-cloning">Run without cloning<a class="headerlink" href="#run-without-cloning" title="Permanent link">&para;</a></h2>
 <p>On x86-64 Linux with Python 3, GCC, and Make:</p>
@@ -67,75 +67,147 @@
 <div class="highlight"><pre><span></span><code>python3<span class="w"> </span>tutorial.py
 </code></pre></div>
 
-<p>A typical session looks like:</p>
-<div class="highlight"><pre><span></span><code>pwn&gt; next
+<p>Type <code>guide</code> at the <code>pwn&gt;</code> prompt. The first ret2win step begins with the first target inspection: build the binary, identify its architecture and mitigations, and observe its normal input and output. Later steps disassemble the vulnerable function, measure the saved-RIP offset, create the starter, construct the payload, debug the control transfer, and explain the first <code>RET2WIN_OK</code>. The other lessons assume that foundation and add one technique at a time.</p>
+<p>The compact banner states the workshop standard: <strong>Write the exploit. Then explain every qword.</strong> The opening course map shows completed capabilities, the current lesson, and the next useful goal. Every guided step prints its checkpoint and confirms that the position was saved.</p>
+<p>A typical session is:</p>
+<div class="highlight"><pre><span></span><code>pwn&gt; guide
+pwn&gt; step
+pwn&gt; start ret2win
 pwn&gt; hint ret2win
 pwn&gt; check ret2win
+pwn&gt; map
 pwn&gt; next
 pwn&gt; quit
 </code></pre></div>
 
-<p>The same operations work without entering the command loop:</p>
-<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>tutorial.py<span class="w"> </span>list
-python3<span class="w"> </span>tutorial.py<span class="w"> </span>show<span class="w"> </span>ret2win
-python3<span class="w"> </span>tutorial.py<span class="w"> </span>start<span class="w"> </span>ret2win
-python3<span class="w"> </span>tutorial.py<span class="w"> </span>hint<span class="w"> </span>ret2win
-python3<span class="w"> </span>tutorial.py<span class="w"> </span>check<span class="w"> </span>ret2win
+<p>Edit the displayed <code>work/LESSON/solve.py</code> when a step asks you to construct part of the exploit. Run the step's inspection commands in a second terminal, or leave the workshop with <code>quit</code>; your place is already saved.</p>
+<h2 id="resume-and-navigate">Resume and navigate<a class="headerlink" href="#resume-and-navigate" title="Permanent link">&para;</a></h2>
+<p><code>guide</code> resumes the current lesson at its saved step. <code>guide LESSON</code> selects a different lesson without resetting its step. The same operations work directly from the shell:</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>tutorial.py<span class="w"> </span>guide
+python3<span class="w"> </span>tutorial.py<span class="w"> </span>guide<span class="w"> </span>ret2libc
+python3<span class="w"> </span>tutorial.py<span class="w"> </span>step
+python3<span class="w"> </span>tutorial.py<span class="w"> </span>step<span class="w"> </span>back
+python3<span class="w"> </span>tutorial.py<span class="w"> </span>step<span class="w"> </span><span class="m">4</span>
+python3<span class="w"> </span>tutorial.py<span class="w"> </span>map
 </code></pre></div>
 
+<ul>
+<li><code>step</code> advances one guided step in the current lesson.</li>
+<li><code>step back</code> reviews the preceding step.</li>
+<li><code>step NUMBER</code> jumps to a specific step, which is useful when revisiting a technique.</li>
+<li><code>next</code> selects the following lesson in the course and creates its starter if necessary. It moves between lessons rather than between guided steps; after the capstone it wraps to ret2win.</li>
+<li><code>list</code> and its alias <code>map</code> show a course progress bar, overall completion, current course position, and the next meaningful goal. The table includes each lesson's saved step, revealed hints, attempt count, completion state, and named capability.</li>
+<li><code>show [LESSON]</code> displays the capability, objective, chapter, editable script, and required marker. With no lesson name, commands operate on the current lesson.</li>
+</ul>
+<p>Starting the workshop again resumes <code>current</code> from <code>work/progress.json</code>; it does not simply choose the first incomplete lesson or return every lesson to step 1. Misspelled interactive commands receive a close-match suggestion when one is available; <code>help</code> lists every command.</p>
+<p>Status prefixes such as <code>[STEP]</code>, <code>[RUN]</code>, <code>[PASS]</code>, <code>[FAIL]</code>, and <code>[SAVE]</code> remain meaningful without color. Interactive TTYs use limited ANSI emphasis; set <code>NO_COLOR</code> to disable it. Redirected and captured output is always plain, so direct CLI commands remain suitable for automation.</p>
+<h2 id="hints-checks-and-milestones">Hints, checks, and milestones<a class="headerlink" href="#hints-checks-and-milestones" title="Permanent link">&para;</a></h2>
+<p>Hints are progressive:</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>tutorial.py<span class="w"> </span>hint<span class="w"> </span>ret2win<span class="w">       </span><span class="c1"># reveal the next hint only</span>
+python3<span class="w"> </span>tutorial.py<span class="w"> </span>hint<span class="w"> </span>ret2win<span class="w"> </span>--all<span class="w"> </span><span class="c1"># reveal and review every hint</span>
+</code></pre></div>
+
+<p>Inside the command loop, use <code>hint ret2win</code> and <code>hint ret2win --all</code>. Repeating <code>hint</code> reveals one more hint until that lesson's hints are exhausted. The revealed count is saved independently for each lesson.</p>
+<p>Use <code>check LESSON</code> after editing. The checker records every actual solver run as an attempt, whether it passes, fails, or times out. A missing script or binary is reported before execution and does not add an attempt. On success, the lesson is added to <code>completed</code>; a failed later edit does not erase that completion.</p>
+<p>The first successful check prints a <code>Capability acquired</code> milestone, the observed target marker, a short explanation of the proven exploit chain, saved course completion, and a preview of the next lesson. Checking an already completed lesson prints an explicit replay confirmation instead of granting another unlock. All six lessons remain directly selectable at any time; completion never locks navigation, and failed attempts carry no penalty beyond the recorded attempt count.</p>
 <h2 id="the-editruninspect-loop">The edit–run–inspect loop<a class="headerlink" href="#the-editruninspect-loop" title="Permanent link">&para;</a></h2>
 <p>For each lesson:</p>
 <ol>
-<li>Run <code>start LESSON</code> to create <code>work/LESSON/solve.py</code>.</li>
-<li>Read the linked chapter and inspect the lab in pwndbg.</li>
-<li>Replace the starter's incomplete exploit logic with your own.</li>
+<li>Run <code>guide LESSON</code> and follow the reconnaissance and disassembly steps.</li>
+<li>Run <code>start LESSON</code> when the guide asks for an editable starter.</li>
+<li>Replace only the starter's incomplete exploit logic with your own work.</li>
 <li>Run <code>check LESSON</code> to execute your script against the real target.</li>
-<li>If it fails, read the last solver output, inspect the relevant state, and request a hint.</li>
+<li>If it fails, read the last solver output, inspect the relevant state, and request one hint.</li>
+<li>Advance with <code>step</code>; move to the following lesson with <code>next</code> when ready.</li>
 </ol>
-<p>The checker requires both a zero exit status and the lesson's expected target result. A passing lesson is stored in <code>work/progress.json</code>.</p>
-<p>Your existing work is never overwritten by <code>start</code>. To deliberately replace a starter from the command line:</p>
+<p>The checker requires both a zero exit status and the lesson's expected target result. For example, ret2win succeeds only when the real <code>win</code> function prints <code>RET2WIN_OK</code>. The capstone must produce <code>CAPSTONE_OK</code> through its libc <code>system('/bin/sh')</code> chain.</p>
+<p>Your existing work is never overwritten by <code>start</code>. If <code>solve.py</code> already exists, the command keeps it and tells you to edit it directly. To deliberately replace that one starter from the command line:</p>
 <div class="highlight"><pre><span></span><code>python3<span class="w"> </span>tutorial.py<span class="w"> </span>start<span class="w"> </span>ret2win<span class="w"> </span>--force
 </code></pre></div>
 
-<p>Use this only when you no longer need the existing script.</p>
+<p>The interactive form is <code>start ret2win --force</code>. Use this only when you no longer need the existing script. Other lessons' scripts, guided steps, hints, attempts, and completions are not reset.</p>
+<h2 id="saved-progress">Saved progress<a class="headerlink" href="#saved-progress" title="Permanent link">&para;</a></h2>
+<p>Progress is saved to <code>work/progress.json</code> after navigation, guide/step changes, starts, hint reveals, and checks. The write is atomic, so an interrupted save does not leave a partially written progress file. <code>solve.py</code> remains a normal editable file; progress saves never rewrite it.</p>
+<p>The JSON contains:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>current</code></td>
+<td>Lesson resumed by <code>guide</code> and by commands without a lesson argument</td>
+</tr>
+<tr>
+<td><code>lessons.NAME.step</code></td>
+<td>Current 1-based guided step for that lesson</td>
+</tr>
+<tr>
+<td><code>lessons.NAME.hints</code></td>
+<td>Number of hints revealed for that lesson</td>
+</tr>
+<tr>
+<td><code>lessons.NAME.attempts</code></td>
+<td>Number of passing, failing, and timed-out solver runs</td>
+</tr>
+<tr>
+<td><code>completed</code></td>
+<td>Lessons whose real target marker and zero exit status have been observed</td>
+</tr>
+</tbody>
+</table>
+<p>An older progress file containing only <code>{"completed": [...]}</code> remains valid. Its completions are preserved, the first incomplete lesson becomes current, and missing per-lesson fields start at step 1 with zero hints and attempts. The expanded state is written the next time you perform an action.</p>
+<p>To keep workspaces outside the repository or run an isolated copy:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">PWNOLOGY_WORK</span><span class="o">=</span>/tmp/my-pwn-work<span class="w"> </span>python3<span class="w"> </span>tutorial.py<span class="w"> </span>list
+</code></pre></div>
+
 <h2 id="workshop-lessons">Workshop lessons<a class="headerlink" href="#workshop-lessons" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
 <th>Lesson</th>
-<th>Your task</th>
-<th>Main concept</th>
+<th>Capability acquired</th>
+<th>Target proof</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>ret2win</code></td>
-<td>Overwrite saved RIP and align the stack</td>
-<td>Stack layout and control flow</td>
+<td>Saved-RIP control</td>
+<td>An aligned saved-RIP chain reaches <code>win</code>, which prints <code>RET2WIN_OK</code>.</td>
 </tr>
 <tr>
 <td><code>ret2libc</code></td>
-<td>Leak a GOT entry, rebase libc, and invoke a shell</td>
-<td>Two-stage ROP</td>
+<td>Two-stage libc ROP</td>
+<td>A <code>puts@got</code> disclosure rebases libc before <code>system('/bin/sh')</code> runs the <code>RET2LIBC_OK</code> command.</td>
 </tr>
 <tr>
 <td><code>format</code></td>
-<td>Change a global with a generated format payload</td>
-<td>Arbitrary write</td>
+<td>Positional format-string write</td>
+<td>Generated writes set <code>target</code> to <code>0x1337</code>, and the target prints <code>FORMAT_OK</code>.</td>
 </tr>
 <tr>
 <td><code>canary</code></td>
-<td>Leak and restore a canary before ROP</td>
-<td>Mitigation bypass through information disclosure</td>
+<td>Canary-preserving ROP</td>
+<td>A disclosed canary survives the guard check before the aligned chain reaches <code>win</code> and prints <code>CANARY_OK</code>.</td>
 </tr>
 <tr>
 <td><code>tcache</code></td>
-<td>Leak a heap key and poison a protected freelist</td>
-<td>UAF and safe-linking</td>
+<td>Safe-linked tcache poisoning</td>
+<td>A UAF leak and encoded freelist pointer redirect allocation to <code>target</code>; its <code>0xdeadbeef</code> check prints <code>TCACHE_OK</code>.</td>
+</tr>
+<tr>
+<td><code>capstone</code></td>
+<td>Combined PIE and libc ROP</td>
+<td>Banner and <code>puts</code> disclosures rebase both images before a libc chain runs the <code>CAPSTONE_OK</code> shell command.</td>
 </tr>
 </tbody>
 </table>
-<p>The remaining fastbin and SROP labs in <code>labs/exploits/</code> are useful follow-on exercises. Their reference solvers demonstrate the final primitive without adding more required workshop steps.</p>
+<p>The capstone uses binary <code>capstone</code> and marker <code>CAPSTONE_OK</code>. Its starter parses the initial banner and <code>puts</code> disclosures and locates the unique banner bytes with <code>elf.search</code>; you still derive both bases, measure the overflow, and construct and debug the final chain.</p>
+<p>The tcache-duplication and SROP labs in <code>labs/exploits/</code> are useful follow-on exercises. Their reference solvers demonstrate the final primitive without adding more required workshop steps. The heap chapter also covers legacy fastbin duplication as recognition material; glibc 2.43 removed fastbins, so no current-runtime solver claims that primitive.</p>
 <h2 id="what-the-checker-doesand-does-not-do">What the checker does—and does not do<a class="headerlink" href="#what-the-checker-doesand-does-not-do" title="Permanent link">&para;</a></h2>
 <p>The workshop runs your script locally with these environment variables:</p>
 <table>
@@ -152,7 +224,7 @@ python3<span class="w"> </span>tutorial.py<span class="w"> </span>check<span cla
 </tr>
 <tr>
 <td><code>PWN_LAB_LIBC</code></td>
-<td>Matching local libc path, supplied to <code>ret2libc</code></td>
+<td>Matching local libc path, supplied to <code>ret2libc</code> and <code>capstone</code></td>
 </tr>
 <tr>
 <td><code>PWNLIB_NOTERM</code></td>
@@ -160,11 +232,16 @@ python3<span class="w"> </span>tutorial.py<span class="w"> </span>check<span cla
 </tr>
 </tbody>
 </table>
-<p>It uses a 15-second timeout and prints the tail of failed solver output. This is a learning check, not an adversarial grading system: the goal is to understand and produce the exploit, not to defend against someone spoofing their own local output.</p>
-<p>To keep workspaces outside the repository or run an isolated copy:</p>
-<div class="highlight"><pre><span></span><code><span class="nv">PWNOLOGY_WORK</span><span class="o">=</span>/tmp/my-pwn-work<span class="w"> </span>python3<span class="w"> </span>tutorial.py<span class="w"> </span>list
-</code></pre></div>
-
+<p>It uses a 15-second timeout and prints up to the last 3000 characters of captured output after a failure. Diagnostics use the actual return code and output to distinguish:</p>
+<ul>
+<li>timeout, without claiming to know where execution stopped;</li>
+<li>stack-smashing or canary failure reported by the output;</li>
+<li>crash or EOF indicated by a signal, target output, or solver exception;</li>
+<li>numeric, pointer, or leak parsing exceptions;</li>
+<li>zero solver exit without the required target marker;</li>
+<li>any other nonzero solver exit, without inventing a cause.</li>
+</ul>
+<p>Each failed check gives one concrete lesson-specific inspection. A timeout instead asks for debug logging of the last send/receive exchange. A timeout is a recorded failed attempt and leaves the saved lesson, step, hints, and completions usable. This is a learning check, not an adversarial grading system: the goal is to understand and produce the exploit, not to defend against someone spoofing their own local output.</p>
 <h2 id="a-good-debugging-habit">A good debugging habit<a class="headerlink" href="#a-good-debugging-habit" title="Permanent link">&para;</a></h2>
 <p>Do not respond to a failed check by randomly changing the payload. Write down the last known good state:</p>
 <ul>
@@ -173,8 +250,8 @@ python3<span class="w"> </span>tutorial.py<span class="w"> </span>check<span cla
 <li>Does the process exit, hang, crash, or trip a mitigation?</li>
 <li>Can you reproduce that state at a pwndbg breakpoint?</li>
 </ul>
-<p>Then change one assumption at a time. If you need a reference, compare your approach with <code>labs/exploits/LESSON.py</code> <strong>after</strong> attempting the exercise, and explain each difference rather than copying the whole file.</p></article>
-      <nav class="pager" aria-label="Adjacent pages"><a class="pager-link previous" href="advanced.html"><span>Previous</span><strong>SROP &amp; seccomp</strong></a><a class="pager-link next" href="tips-tricks.html"><span>Next</span><strong>Practical tips &amp; tricks</strong></a></nav>
+<p>Then change one assumption at a time. If you need a reference, compare your approach with <code>labs/exploits/LESSON.py</code> <strong>after</strong> attempting the exercise, and explain each difference rather than copying the whole file. The capstone reference is <code>labs/exploits/capstone_exploit.py</code>; its filename avoids colliding with pwntools' <code>capstone</code> disassembler dependency.</p></article>
+      <nav class="pager" aria-label="Adjacent pages"><a class="pager-link previous" href="advanced.html"><span>Previous</span><strong>SROP &amp; seccomp</strong></a><a class="pager-link next" href="capstone.html"><span>Next</span><strong>Capstone: stripped PIE</strong></a></nav>
       <footer class="page-footer">Authorized labs only · Linux x86-64 · Built as static HTML</footer>
     </main>
     <aside class="page-toc" aria-label="On this page">
@@ -183,7 +260,10 @@ python3<span class="w"> </span>tutorial.py<span class="w"> </span>check<span cla
 <ul>
 <li><a href="#run-without-cloning">Run without cloning</a></li>
 <li><a href="#start-from-a-cloned-repository">Start from a cloned repository</a></li>
+<li><a href="#resume-and-navigate">Resume and navigate</a></li>
+<li><a href="#hints-checks-and-milestones">Hints, checks, and milestones</a></li>
 <li><a href="#the-editruninspect-loop">The edit–run–inspect loop</a></li>
+<li><a href="#saved-progress">Saved progress</a></li>
 <li><a href="#workshop-lessons">Workshop lessons</a></li>
 <li><a href="#what-the-checker-doesand-does-not-do">What the checker does—and does not do</a></li>
 <li><a href="#a-good-debugging-habit">A good debugging habit</a></li>

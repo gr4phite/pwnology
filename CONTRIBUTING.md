@@ -47,7 +47,7 @@ The generated files are intentionally committed so users can open `site/index.ht
 Run the exploit most closely related to a documentation or source change. For lab changes, all solvers take only a few seconds:
 
 ```bash
-for name in ret2win ret2libc format canary tcache fastbin_dup srop; do
+for name in ret2win ret2libc format canary tcache tcache_dup srop capstone_exploit; do
   python3 "labs/exploits/${name}.py" || exit 1
 done
 ```

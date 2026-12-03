@@ -1,5 +1,7 @@
 # 1. Binary and exploitation foundations
 
+> **Hands-on route:** after completing the repository setup, run `python3 tutorial.py guide ret2win`. You can earn the first `RET2WIN_OK` before reading this whole chapter; return here when the guide raises a question about the ABI, stack frame, or mitigations.
+
 ## 1.1 The machine model that matters
 
 A native program executes bytes as instructions. The instruction pointer (`RIP`) selects the next instruction; the stack pointer (`RSP`) tracks call frames and return addresses; general registers carry arguments and temporary values. Corrupting data becomes exploitation when that data later controls a pointer, size, lifetime decision, format directive, or return address.

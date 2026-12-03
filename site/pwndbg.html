@@ -36,7 +36,7 @@
     <aside class="sidebar" id="sidebar" aria-label="Tutorial navigation">
       <label class="nav-filter-label" for="nav-filter">Find a page</label>
       <input class="nav-filter" id="nav-filter" type="search" placeholder="Filter topics…" autocomplete="off">
-      <nav><section class="nav-group"><h2>Start here</h2><a class="nav-link" href="index.html"><span>Pwnology</span></a></section><section class="nav-group"><h2>Chapters</h2><a class="nav-link" href="foundations.html"><span>Binary foundations</span></a><a class="nav-link" href="stack.html"><span>Stack corruption &amp; ROP</span></a><a class="nav-link" href="format-string.html"><span>Format strings</span></a><a class="nav-link" href="heap.html"><span>Heap exploitation</span></a><a class="nav-link" href="advanced.html"><span>SROP &amp; seccomp</span></a></section><section class="nav-group"><h2>Practice</h2><a class="nav-link" href="workshop.html"><span>Interactive workshop</span></a></section><section class="nav-group"><h2>Field guides</h2><a class="nav-link" href="tips-tricks.html"><span>Practical tips &amp; tricks</span></a><a class="nav-link" href="x86-on-arm.html"><span>x86 pwn on ARM Linux</span></a></section><section class="nav-group"><h2>Reference</h2><a class="nav-link" href="pwntools.html"><span>Pwntools cheatsheet</span></a><a class="nav-link active" href="pwndbg.html" aria-current="page"><span>Pwndbg cheatsheet</span></a></section></nav>
+      <nav><section class="nav-group"><h2>Start here</h2><a class="nav-link" href="index.html"><span>Pwnology</span></a></section><section class="nav-group"><h2>Chapters</h2><a class="nav-link" href="foundations.html"><span>Binary foundations</span><small>Chapter 1</small></a><a class="nav-link" href="stack.html"><span>Stack corruption &amp; ROP</span><small>Chapter 2</small></a><a class="nav-link" href="format-string.html"><span>Format strings</span><small>Chapter 3</small></a><a class="nav-link" href="heap.html"><span>Heap exploitation</span><small>Chapter 4</small></a><a class="nav-link" href="advanced.html"><span>SROP &amp; seccomp</span><small>Chapter 5</small></a></section><section class="nav-group"><h2>Practice</h2><a class="nav-link" href="workshop.html"><span>Interactive workshop</span><small>Practice</small></a><a class="nav-link" href="capstone.html"><span>Capstone: stripped PIE</span><small>Capstone</small></a></section><section class="nav-group"><h2>Field guides</h2><a class="nav-link" href="tips-tricks.html"><span>Practical tips &amp; tricks</span></a><a class="nav-link" href="x86-on-arm.html"><span>x86 pwn on ARM Linux</span></a></section><section class="nav-group"><h2>Reference</h2><a class="nav-link" href="pwntools.html"><span>Pwntools cheatsheet</span></a><a class="nav-link active" href="pwndbg.html" aria-current="page"><span>Pwndbg cheatsheet</span></a></section></nav>
       <div class="sidebar-note"><strong>Stuck on a crash?</strong><br>Open the chapter, inspect the target, then ask for a hint.</div>
     </aside>
     <main class="content" id="content">
@@ -192,7 +192,7 @@ elfsections                        # pwndbg: ELF section information
 xinfo $rip
 search 0xdeadbeef                  # pwndbg: search process memory
 search -t qword 0xdeadbeef
-search -t string &quot;/bin/sh&quot;
+search -t string "/bin/sh"
 </code></pre></div>
 
 <p>Search types, mapping filters, limits, endianness, and executable/writable filters are release-dependent; run <code>help search</code>. Always confirm a hit's mapping with <code>xinfo</code> or <code>vmmap</code>. Searching a live target and searching a core are read-only, but the available mappings can differ.</p>
@@ -256,7 +256,7 @@ cyclic -l 0x6261616861616761
 
 <p>A core is a snapshot: <code>run</code>, <code>continue</code>, watchpoint-driven execution, and further allocation tracing are unavailable. Use the matching executable and libraries when possible; build IDs and paths matter more than a library merely being named <code>libc.so.6</code>.</p>
 <h2 id="5-mitigations-canaries-pltgot-and-libc">5. Mitigations, canaries, PLT/GOT, and libc<a class="headerlink" href="#5-mitigations-canaries-pltgot-and-libc" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code>checksec                           # pwndbg: current ELF&#39;s mitigations
+<div class="highlight"><pre><span></span><code>checksec                           # pwndbg: current ELF's mitigations
 canary                             # pwndbg: runtime canary discovery via auxv
 got                                # pwndbg: GOT view
 plt                                # pwndbg: PLT view, when supported for target
@@ -278,8 +278,8 @@ pwn<span class="w"> </span>checksec<span class="w"> </span>./chall
 </ul>
 <p>To inspect the supplied libc offline:</p>
 <div class="highlight"><pre><span></span><code>file<span class="w"> </span>./libc.so.6
-readelf<span class="w"> </span>-Ws<span class="w"> </span>./libc.so.6<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s1">&#39; (puts|system)@@&#39;</span>
-strings<span class="w"> </span>-a<span class="w"> </span>-t<span class="w"> </span>x<span class="w"> </span>./libc.so.6<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s1">&#39;/bin/sh&#39;</span>
+readelf<span class="w"> </span>-Ws<span class="w"> </span>./libc.so.6<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s1">' (puts|system)@@'</span>
+strings<span class="w"> </span>-a<span class="w"> </span>-t<span class="w"> </span>x<span class="w"> </span>./libc.so.6<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s1">'/bin/sh'</span>
 </code></pre></div>
 
 <p>In GDB, confirm runtime mappings and symbol sources:</p>
@@ -289,7 +289,7 @@ info sharedlibrary
 vmmap
 p/x &amp;puts
 p/x &amp;system
-search -t string &quot;/bin/sh&quot;
+search -t string "/bin/sh"
 </code></pre></div>
 
 <p>For a matching libc, <code>libc_base = runtime_puts - puts_symbol_value</code>; a string/gadget address is <code>libc_base + file_offset/RVA</code>, as appropriate. Symbol values and string file offsets are not universally interchangeable with virtual addresses: use ELF section/segment information or pwndbg/pwntools resolution for the supplied build. Never reuse offsets from a different libc.</p>
@@ -339,7 +339,7 @@ fastbins
 <div class="highlight"><pre><span></span><code>info threads                       # GDB
 thread 2                           # GDB: select a thread
 bt
-tcache                             # inspect the selected thread&#39;s tcache
+tcache                             # inspect the selected thread's tcache
 thread apply all bt                # GDB
 </code></pre></div>
 
@@ -490,7 +490,7 @@ break vulnerable
 commands
   silent
   set $hits = $hits + 1
-  printf &quot;hit=%d rdi=%p rsp=%p\n&quot;, $hits, $rdi, $rsp
+  printf "hit=%d rdi=%p rsp=%p\n", $hits, $rdi, $rsp
   regs
   telescope $rsp 12
   continue
@@ -504,7 +504,7 @@ run
 breakrva 0x14c0                    # replace with the real RVA
 commands
   silent
-  printf &quot;at ret, rsp=%p\n&quot;, $rsp
+  printf "at ret, rsp=%p\n", $rsp
   x/6gx $rsp
   telescope $rsp 12
   continue
@@ -517,11 +517,11 @@ continue
 <div class="highlight"><pre><span></span><code>python
 class TraceBreakpoint(gdb.Breakpoint):
     def stop(self):
-        gdb.execute(&#39;printf &quot;rdi=%p rsp=%p\\n&quot;, $rdi, $rsp&#39;)
-        gdb.execute(&#39;telescope $rsp 8&#39;)
+        gdb.execute('printf "rdi=%p rsp=%p\\n", $rdi, $rsp')
+        gdb.execute('telescope $rsp 8')
         return False               # False = resume; True = stop
 
-TraceBreakpoint(&#39;*0x401136&#39;)       # non-PIE example address
+TraceBreakpoint('*0x401136')       # non-PIE example address
 end
 continue
 </code></pre></div>

@@ -36,7 +36,7 @@
     <aside class="sidebar" id="sidebar" aria-label="Tutorial navigation">
       <label class="nav-filter-label" for="nav-filter">Find a page</label>
       <input class="nav-filter" id="nav-filter" type="search" placeholder="Filter topics…" autocomplete="off">
-      <nav><section class="nav-group"><h2>Start here</h2><a class="nav-link" href="index.html"><span>Pwnology</span></a></section><section class="nav-group"><h2>Chapters</h2><a class="nav-link" href="foundations.html"><span>Binary foundations</span></a><a class="nav-link" href="stack.html"><span>Stack corruption &amp; ROP</span></a><a class="nav-link" href="format-string.html"><span>Format strings</span></a><a class="nav-link" href="heap.html"><span>Heap exploitation</span></a><a class="nav-link" href="advanced.html"><span>SROP &amp; seccomp</span></a></section><section class="nav-group"><h2>Practice</h2><a class="nav-link" href="workshop.html"><span>Interactive workshop</span></a></section><section class="nav-group"><h2>Field guides</h2><a class="nav-link active" href="tips-tricks.html" aria-current="page"><span>Practical tips &amp; tricks</span></a><a class="nav-link" href="x86-on-arm.html"><span>x86 pwn on ARM Linux</span></a></section><section class="nav-group"><h2>Reference</h2><a class="nav-link" href="pwntools.html"><span>Pwntools cheatsheet</span></a><a class="nav-link" href="pwndbg.html"><span>Pwndbg cheatsheet</span></a></section></nav>
+      <nav><section class="nav-group"><h2>Start here</h2><a class="nav-link" href="index.html"><span>Pwnology</span></a></section><section class="nav-group"><h2>Chapters</h2><a class="nav-link" href="foundations.html"><span>Binary foundations</span><small>Chapter 1</small></a><a class="nav-link" href="stack.html"><span>Stack corruption &amp; ROP</span><small>Chapter 2</small></a><a class="nav-link" href="format-string.html"><span>Format strings</span><small>Chapter 3</small></a><a class="nav-link" href="heap.html"><span>Heap exploitation</span><small>Chapter 4</small></a><a class="nav-link" href="advanced.html"><span>SROP &amp; seccomp</span><small>Chapter 5</small></a></section><section class="nav-group"><h2>Practice</h2><a class="nav-link" href="workshop.html"><span>Interactive workshop</span><small>Practice</small></a><a class="nav-link" href="capstone.html"><span>Capstone: stripped PIE</span><small>Capstone</small></a></section><section class="nav-group"><h2>Field guides</h2><a class="nav-link active" href="tips-tricks.html" aria-current="page"><span>Practical tips &amp; tricks</span></a><a class="nav-link" href="x86-on-arm.html"><span>x86 pwn on ARM Linux</span></a></section><section class="nav-group"><h2>Reference</h2><a class="nav-link" href="pwntools.html"><span>Pwntools cheatsheet</span></a><a class="nav-link" href="pwndbg.html"><span>Pwndbg cheatsheet</span></a></section></nav>
       <div class="sidebar-note"><strong>Stuck on a crash?</strong><br>Open the chapter, inspect the target, then ask for a hint.</div>
     </aside>
     <main class="content" id="content">
@@ -61,7 +61,7 @@
 <h3 id="newlines-are-bytes-too">Newlines are bytes too<a class="headerlink" href="#newlines-are-bytes-too" title="Permanent link">&para;</a></h3>
 <p><code>sendline</code> appends <code>0x0a</code>. That is correct for line-based input but may corrupt an exact-length binary write. Use:</p>
 <div class="highlight"><pre><span></span><code><span class="n">io</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>                  <span class="c1"># Exact bytes</span>
-<span class="n">io</span><span class="o">.</span><span class="n">sendlineafter</span><span class="p">(</span><span class="sa">b</span><span class="s1">&#39;name: &#39;</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>  <span class="c1"># Line-oriented prompt</span>
+<span class="n">io</span><span class="o">.</span><span class="n">sendlineafter</span><span class="p">(</span><span class="sa">b</span><span class="s1">'name: '</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>  <span class="c1"># Line-oriented prompt</span>
 <span class="n">io</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>                  <span class="c1"># Raw fixed-length menu data</span>
 </code></pre></div>
 
@@ -75,7 +75,7 @@
 </code></pre></div>
 
 <p>Do not UTF-8-decode pointer bytes. If a C-string leak is short, zero-extend only after understanding why it stopped:</p>
-<div class="highlight"><pre><span></span><code><span class="n">puts</span> <span class="o">=</span> <span class="n">u64</span><span class="p">(</span><span class="n">io</span><span class="o">.</span><span class="n">recvline</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">ljust</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="sa">b</span><span class="s1">&#39;</span><span class="se">\0</span><span class="s1">&#39;</span><span class="p">))</span>
+<div class="highlight"><pre><span></span><code><span class="n">puts</span> <span class="o">=</span> <span class="n">u64</span><span class="p">(</span><span class="n">io</span><span class="o">.</span><span class="n">recvline</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">ljust</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="sa">b</span><span class="s1">'</span><span class="se">\0</span><span class="s1">'</span><span class="p">))</span>
 </code></pre></div>
 
 <h3 id="bad-bytes-depend-on-the-input-function">Bad bytes depend on the input function<a class="headerlink" href="#bad-bytes-depend-on-the-input-function" title="Permanent link">&para;</a></h3>
@@ -174,7 +174,7 @@ The second chain sets RDI to /bin/sh and calls system.
 </code></pre></div>
 
 <p>The stage you cannot explain is usually the stage to inspect next.</p></article>
-      <nav class="pager" aria-label="Adjacent pages"><a class="pager-link previous" href="workshop.html"><span>Previous</span><strong>Interactive workshop</strong></a><a class="pager-link next" href="x86-on-arm.html"><span>Next</span><strong>x86 pwn on ARM Linux</strong></a></nav>
+      <nav class="pager" aria-label="Adjacent pages"><a class="pager-link previous" href="capstone.html"><span>Previous</span><strong>Capstone: stripped PIE</strong></a><a class="pager-link next" href="x86-on-arm.html"><span>Next</span><strong>x86 pwn on ARM Linux</strong></a></nav>
       <footer class="page-footer">Authorized labs only · Linux x86-64 · Built as static HTML</footer>
     </main>
     <aside class="page-toc" aria-label="On this page">

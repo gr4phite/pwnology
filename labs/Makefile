@@ -5,7 +5,7 @@ SRC := src
 
 STACK_FLAGS := -no-pie -fno-stack-protector
 HEAP_FLAGS := -no-pie -fstack-protector-all
-TARGETS := ret2win ret2libc format canary tcache fastbin_dup srop
+TARGETS := ret2win ret2libc format canary tcache tcache_dup srop capstone
 
 .PHONY: all clean check
 all: $(addprefix $(BIN)/,$(TARGETS))
@@ -28,12 +28,16 @@ $(BIN)/canary: $(SRC)/canary.c | $(BIN)
 $(BIN)/tcache: $(SRC)/heap_menu.c | $(BIN)
 	$(CC) $(CFLAGS) $(HEAP_FLAGS) -o $@ $<
 
-$(BIN)/fastbin_dup: $(SRC)/heap_menu.c | $(BIN)
-	$(CC) $(CFLAGS) $(HEAP_FLAGS) -DUSE_CALLOC -o $@ $<
+$(BIN)/tcache_dup: $(SRC)/heap_menu.c | $(BIN)
+	$(CC) $(CFLAGS) $(HEAP_FLAGS) -o $@ $<
 
 $(BIN)/srop: $(SRC)/srop.S | $(BIN)
 	$(CC) -g -nostdlib -static -no-pie -fno-stack-protector \
 		-Wl,--build-id=none -Wl,-z,noexecstack -o $@ $<
+
+$(BIN)/capstone: $(SRC)/capstone.c | $(BIN)
+	$(CC) $(CFLAGS) -fPIE -pie -fno-stack-protector -s \
+		-Wl,--build-id=none -Wl,-z,noexecstack -Wl,-z,relro,-z,now -o $@ $<
 
 check: all
 	@for binary in $(addprefix $(BIN)/,$(TARGETS)); do \

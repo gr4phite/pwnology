@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Combine reconnaissance, PIE and libc leaks, and ROP against a less cooperative target.">
+  <meta name="generator" content="site/build.py">
+  <title>Capstone: stripped PIE · Pwnology</title>
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem('pwn-theme');
+        const theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.dataset.theme = theme;
+      } catch { document.documentElement.dataset.theme = 'light'; }
+    })();
+  </script>
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="assets/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="index.html" aria-label="Pwnology home">
+      <span class="brand-mark" aria-hidden="true">&lt;*&gt;</span>
+      <span>pwn<span class="brand-accent">ology</span></span>
+    </a>
+    <span class="offline-badge"><span aria-hidden="true"></span> Offline-ready</span>
+    <button class="theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false" title="Toggle color theme">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.3A8.5 8.5 0 0 1 8.7 3.8 8.5 8.5 0 1 0 20.2 15.3Z"/></svg>
+      <span class="theme-label">Dark</span>
+    </button>
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false">Browse</button>
+  </header>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar" aria-label="Tutorial navigation">
+      <label class="nav-filter-label" for="nav-filter">Find a page</label>
+      <input class="nav-filter" id="nav-filter" type="search" placeholder="Filter topics…" autocomplete="off">
+      <nav><section class="nav-group"><h2>Start here</h2><a class="nav-link" href="index.html"><span>Pwnology</span></a></section><section class="nav-group"><h2>Chapters</h2><a class="nav-link" href="foundations.html"><span>Binary foundations</span><small>Chapter 1</small></a><a class="nav-link" href="stack.html"><span>Stack corruption &amp; ROP</span><small>Chapter 2</small></a><a class="nav-link" href="format-string.html"><span>Format strings</span><small>Chapter 3</small></a><a class="nav-link" href="heap.html"><span>Heap exploitation</span><small>Chapter 4</small></a><a class="nav-link" href="advanced.html"><span>SROP &amp; seccomp</span><small>Chapter 5</small></a></section><section class="nav-group"><h2>Practice</h2><a class="nav-link" href="workshop.html"><span>Interactive workshop</span><small>Practice</small></a><a class="nav-link active" href="capstone.html" aria-current="page"><span>Capstone: stripped PIE</span><small>Capstone</small></a></section><section class="nav-group"><h2>Field guides</h2><a class="nav-link" href="tips-tricks.html"><span>Practical tips &amp; tricks</span></a><a class="nav-link" href="x86-on-arm.html"><span>x86 pwn on ARM Linux</span></a></section><section class="nav-group"><h2>Reference</h2><a class="nav-link" href="pwntools.html"><span>Pwntools cheatsheet</span></a><a class="nav-link" href="pwndbg.html"><span>Pwndbg cheatsheet</span></a></section></nav>
+      <div class="sidebar-note"><strong>Stuck on a crash?</strong><br>Open the chapter, inspect the target, then ask for a hint.</div>
+    </aside>
+    <main class="content" id="content">
+      <div class="page-meta">
+        <span>Capstone</span>
+        <a class="markdown-source" href="https://github.com/gr4phite/pwnology/blob/main/docs/09-capstone.md">View Markdown <span aria-hidden="true">↗</span></a>
+      </div>
+      <header class="page-header">
+        <h1>Capstone: stripped PIE</h1>
+        <p>Combine reconnaissance, PIE and libc leaks, and ROP against a less cooperative target.</p>
+      </header>
+      <article class="markdown-body">
+<p>This culminating lab combines a stack overflow, two address disclosures, PIE rebasing, libc rebasing, and a ROP call to <code>system('/bin/sh')</code>. Work only on the local lab or a service you are explicitly authorized to test.</p>
+<p>Unlike the earlier guided exercises, start with the binary rather than its source:</p>
+<div class="highlight"><pre><span></span><code>make<span class="w"> </span>-C<span class="w"> </span>labs<span class="w"> </span>bin/capstone
+file<span class="w"> </span>labs/bin/capstone
+pwn<span class="w"> </span>checksec<span class="w"> </span>labs/bin/capstone
+strings<span class="w"> </span>-a<span class="w"> </span>-t<span class="w"> </span>x<span class="w"> </span>labs/bin/capstone
+readelf<span class="w"> </span>-h<span class="w"> </span>-l<span class="w"> </span>-d<span class="w"> </span>labs/bin/capstone
+objdump<span class="w"> </span>-d<span class="w"> </span>-M<span class="w"> </span>intel<span class="w"> </span>labs/bin/capstone
+</code></pre></div>
+
+<p>The build is x86-64, stripped PIE with NX, full RELRO, and no stack canary. <code>readelf -d</code> should show <code>BIND_NOW</code>; together with the GNU_RELRO program header, that gives full RELRO. These properties prevent a GOT overwrite and make injected stack shellcode unsuitable, but they do not prevent ROP. Stripping removes the convenient local symbol names, so use the disassembly and dynamic PLT calls to identify the input routine.</p>
+<p>The build recipe is in <code>labs/Makefile</code>. After attempting the binary-first exercise, compare your conclusions with <code>labs/src/capstone.c</code>. The complete reference solution is <code>labs/exploits/capstone_exploit.py</code>; try to derive your own version before reading it.</p>
+<h2 id="supplied-facts-and-facts-to-derive">Supplied facts and facts to derive<a class="headerlink" href="#supplied-facts-and-facts-to-derive" title="Permanent link">&para;</a></h2>
+<p>The target supplies two runtime pointers and then reads a binary-safe input. Its protocol is:</p>
+<div class="highlight"><pre><span></span><code>banner: 0x...
+puts: 0x...
+Input:
+</code></pre></div>
+
+<p>The addresses vary with ASLR. The following are supplied facts, not values to copy between runs:</p>
+<ul>
+<li>The first pointer identifies a unique, NUL-terminated banner embedded in the executable.</li>
+<li>The second pointer is the resolved address of libc's <code>puts</code>.</li>
+<li>The input is one vulnerable read, and the exact target libc is needed for symbol and gadget offsets.</li>
+</ul>
+<p>You must derive the banner's file-backed virtual address, both mapping bases, the saved-RIP offset, suitable libc gadgets, and the location of <code>'/bin/sh'</code>. A runtime address observed in GDB is not an offset and must not be hardcoded.</p>
+<p>Use <code>strings</code> to identify the banner and pwntools to find its link-time RVA:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pwn</span><span class="w"> </span><span class="kn">import</span> <span class="o">*</span>
+
+<span class="n">elf</span> <span class="o">=</span> <span class="n">ELF</span><span class="p">(</span><span class="s1">'labs/bin/capstone'</span><span class="p">,</span> <span class="n">checksec</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">banner</span> <span class="o">=</span> <span class="sa">b</span><span class="s1">'pwnology-capstone-banner-7f3a</span><span class="se">\0</span><span class="s1">'</span>
+<span class="n">banner_rva</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">elf</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">banner</span><span class="p">))</span>
+</code></pre></div>
+
+<p><code>ELF.search</code> searches the file's loaded segments; it does not disclose where ASLR placed them. With the first leak, compute:</p>
+<div class="highlight"><pre><span></span><code>PIE base = leaked banner address - banner RVA
+</code></pre></div>
+
+<p>Set <code>elf.address</code> to that base if subsequent binary addresses are needed. Independently load the local or supplied libc, then compute:</p>
+<div class="highlight"><pre><span></span><code>libc base = leaked puts address - libc symbol offset of puts
+</code></pre></div>
+
+<p>Only after assigning <code>libc.address</code> should you take gadget and string addresses from that <code>ELF</code> object. A different libc build can have different <code>puts</code>, <code>system</code>, <code>'/bin/sh'</code>, and gadget offsets.</p>
+<h2 id="recover-the-overflow-offset-and-build-the-chain">Recover the overflow offset and build the chain<a class="headerlink" href="#recover-the-overflow-offset-and-build-the-chain" title="Permanent link">&para;</a></h2>
+<p>Inspect the vulnerable routine's prologue and the address passed to <code>read</code>. With the deterministic <code>-O0 -fno-omit-frame-pointer</code> build, the disassembly shows a 64-byte local buffer at <code>rbp-0x40</code>. Saved RBP occupies the next eight bytes, so saved RIP is <strong>72 bytes</strong> from the buffer start. This offset is a fact derived from this build's frame, not a universal rule for every 64-byte buffer.</p>
+<p>Find libc gadgets only after rebasing it:</p>
+<div class="highlight"><pre><span></span><code><span class="n">libc</span><span class="o">.</span><span class="n">address</span> <span class="o">=</span> <span class="n">puts_address</span> <span class="o">-</span> <span class="n">libc</span><span class="o">.</span><span class="n">sym</span><span class="o">.</span><span class="n">puts</span>
+<span class="n">bin_sh</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">libc</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">b</span><span class="s1">'/bin/sh</span><span class="se">\0</span><span class="s1">'</span><span class="p">))</span>
+<span class="n">rop</span> <span class="o">=</span> <span class="n">ROP</span><span class="p">(</span><span class="n">libc</span><span class="p">)</span>
+<span class="n">pop_rdi</span> <span class="o">=</span> <span class="n">rop</span><span class="o">.</span><span class="n">find_gadget</span><span class="p">([</span><span class="s1">'pop rdi'</span><span class="p">,</span> <span class="s1">'ret'</span><span class="p">])</span><span class="o">.</span><span class="n">address</span>
+<span class="n">ret</span> <span class="o">=</span> <span class="n">rop</span><span class="o">.</span><span class="n">find_gadget</span><span class="p">([</span><span class="s1">'ret'</span><span class="p">])</span><span class="o">.</span><span class="n">address</span>
+</code></pre></div>
+
+<p>The chain needs <code>pop rdi; ret</code> to place <code>'/bin/sh'</code> in the first argument register, <code>system</code>, and <code>exit</code> so execution terminates cleanly when the command shell finishes. Include a plain <code>ret</code> immediately before <code>system</code>: after the vulnerable function's <code>ret</code> and the argument-pop gadget, this extra eight-byte stack adjustment makes <code>system</code> enter with <code>RSP % 16 == 8</code>, as required by the x86-64 System V ABI. After <code>system</code> returns, reuse <code>pop rdi; ret</code> to pass zero to <code>exit</code>; a second plain <code>ret</code> before <code>exit</code> preserves the required entry alignment.</p>
+<p>In payload order, the reference chain is:</p>
+<div class="highlight"><pre><span></span><code>72 padding bytes | pop rdi | '/bin/sh' | ret | system | pop rdi | 0 | ret | exit
+</code></pre></div>
+
+<p>Send the overflow only after receiving <code>Input:\n</code>. The reference solver pads the ROP payload with NUL bytes to the vulnerable read's full <code>0x200</code>-byte size, keeping the following shell command out of that read. Once the ROP chain starts the shell, send <code>echo CAPSTONE_OK; exit</code>. The marker must come back through the target's output; merely reaching <code>interactive()</code> or seeing no crash is not a successful validation.</p>
+<p>Run the asserted reference solver locally:</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>labs/exploits/capstone_exploit.py
+</code></pre></div>
+
+<p>It exits nonzero unless <code>CAPSTONE_OK</code> appears. To select a particular local libc, or to solve an authorized remote instance with its supplied libc:</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>labs/exploits/capstone_exploit.py<span class="w"> </span><span class="nv">LIBC</span><span class="o">=</span>/path/to/libc.so.6
+python3<span class="w"> </span>labs/exploits/capstone_exploit.py<span class="w"> </span>REMOTE<span class="w"> </span><span class="nv">HOST</span><span class="o">=</span><span class="m">127</span>.0.0.1<span class="w"> </span><span class="nv">PORT</span><span class="o">=</span><span class="m">9000</span><span class="w"> </span><span class="nv">LIBC</span><span class="o">=</span>/path/to/remote/libc.so.6
+</code></pre></div>
+
+<p><code>REMOTE</code> deliberately requires <code>LIBC</code>; silently substituting the host's libc would invalidate the base arithmetic.</p>
+<h2 id="extension-audit-the-address-arithmetic">Extension: audit the address arithmetic<a class="headerlink" href="#extension-audit-the-address-arithmetic" title="Permanent link">&para;</a></h2>
+<p>Without changing the target, extend your solver to log the banner RVA, <code>puts</code> offset, and each rebased gadget address. In GDB or pwndbg, compare the computed PIE and libc bases with <code>info proc mappings</code> on one run, then repeat under a different ASLR layout. Add an assertion that both computed bases are page-aligned. Finally, explain why page alignment is a useful sanity check but cannot prove that the supplied libc is the correct build.</p></article>
+      <nav class="pager" aria-label="Adjacent pages"><a class="pager-link previous" href="workshop.html"><span>Previous</span><strong>Interactive workshop</strong></a><a class="pager-link next" href="tips-tricks.html"><span>Next</span><strong>Practical tips &amp; tricks</strong></a></nav>
+      <footer class="page-footer">Authorized labs only · Linux x86-64 · Built as static HTML</footer>
+    </main>
+    <aside class="page-toc" aria-label="On this page">
+      <p>On this page</p>
+      <div class="toc">
+<ul>
+<li><a href="#supplied-facts-and-facts-to-derive">Supplied facts and facts to derive</a></li>
+<li><a href="#recover-the-overflow-offset-and-build-the-chain">Recover the overflow offset and build the chain</a></li>
+<li><a href="#extension-audit-the-address-arithmetic">Extension: audit the address arithmetic</a></li>
+</ul>
+</div>
+
+    </aside>
+  </div>
+</body>
+</html>

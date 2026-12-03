@@ -60,11 +60,7 @@ static int add_chunk(void) {
         in_use[index] || size < 0x20 || size > 0x600) {
         return -1;
     }
-#ifdef USE_CALLOC
-    p = calloc(1, size);
-#else
     p = malloc(size);
-#endif
     if (p == NULL) {
         return -1;
     }
