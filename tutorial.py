@@ -43,7 +43,7 @@ class Lesson:
     starter: str
 
 
-BANNER = "PWNOLOGY / exploit workshop\nWrite the exploit. Then explain every qword."
+TAGLINE = "Write the exploit. Then explain every qword."
 STATUS_COLORS = {
     "FAIL": "31", "HINT": "36", "INFO": "36", "MAP": "36",
     "NEXT": "36", "PASS": "32", "PROOF": "32", "RUN": "36",
@@ -58,12 +58,26 @@ def accent(text: str, code: str = "1") -> str:
     return text
 
 
+def banner() -> str:
+    """The masthead: brand mark that echoes the site, then the tagline."""
+    mark = accent("<*>", "36") + " " + accent("pwn", "1") + accent("ology", "36")
+    sub = accent("binary exploitation workshop", "2")
+    rule = accent("─" * 48, "2")
+    return f"{mark}  {sub}\n    {accent(TAGLINE, '2')}\n{rule}"
+
+
+# Kept so non-interactive callers that print a plain header still work.
+BANNER = f"PWNOLOGY / exploit workshop\n{TAGLINE}"
+
+
 def status(label: str, message: str) -> None:
     print(f"{accent(f'[{label}]', STATUS_COLORS.get(label, '1'))} {message}")
 
 
 def progress_bar(completed: int, width: int = 18) -> str:
     filled = completed * width // len(LESSONS)
+    if "NO_COLOR" not in os.environ and sys.stdout.isatty():
+        return accent("▰" * filled, "32") + accent("▱" * (width - filled), "2")
     return "[" + "#" * filled + "-" * (width - filled) + "]"
 
 
@@ -598,7 +612,7 @@ def next_goal(progress: dict) -> str:
     remaining = next((lesson for lesson in LESSONS if lesson.name not in done), None)
     if remaining:
         return f"Acquire {remaining.capability}: guide {remaining.name}."
-    return "Course complete; replay any lesson with guide LESSON."
+    return "All six down. Replay any lesson with guide LESSON, or go find a real CTF."
 
 
 def list_lessons() -> None:
@@ -612,18 +626,25 @@ def list_lessons() -> None:
         f"current {current.name} ({position}/{len(LESSONS)}).",
     )
     print(f"Next goal: {next_goal(progress)}")
-    print("\n    STATUS  LESSON      STEP   HINTS  TRIES  CAPABILITY")
+    tty = "NO_COLOR" not in os.environ and sys.stdout.isatty()
+    cursor = "▸" if tty else "*"
+    print("\n" + accent("    STATUS  LESSON      STEP   HINTS  TRIES  CAPABILITY", "2"))
     for lesson in LESSONS:
         state = progress["lessons"][lesson.name]
-        lesson_status = "done" if lesson.name in done else "open"
-        marker = "*" if lesson.name == progress["current"] else " "
+        is_current = lesson.name == progress["current"]
+        is_done = lesson.name in done
+        lesson_status = "done" if is_done else "open"
+        marker = accent(cursor, "36") if is_current else " "
+        name = f"{lesson.name:10}"
+        name = accent(name, "1") if is_current else name
+        shown_status = accent(f"{lesson_status:7}", "32" if is_done else "2")
         step = f"{state['step']}/{len(lesson.steps)}"
         hints = f"{state['hints']}/{len(lesson.hints)}"
         print(
-            f" {marker}  {lesson_status:7}  {lesson.name:10}  {step:6}  {hints:5}  "
+            f" {marker}  {shown_status}  {name}  {step:6}  {hints:5}  "
             f"{state['attempts']:5}  {lesson.capability}"
         )
-    print(f"\n* current lesson; resume it with 'guide'. Workspace: {WORK}")
+    print("\n" + accent(f"{cursor} current lesson; resume it with 'guide'. Workspace: {WORK}", "2"))
 
 
 def show_lesson(lesson: Lesson) -> None:
@@ -832,10 +853,10 @@ def check_lesson(lesson: Lesson) -> bool:
         if was_complete:
             status("REPLAY", f"{lesson.name} was already complete; replay confirmed, with no new capability unlock.")
         else:
-            status("UNLOCK", f"Capability acquired: {lesson.capability}.")
+            status("UNLOCK", f"New primitive in your kit: {lesson.capability}.")
         status("SAVE", f"Attempt {state['attempts']} and completion saved; course {len(progress['completed'])}/{len(LESSONS)}.")
         if len(progress["completed"]) == len(LESSONS):
-            status("MAP", "Course complete: all six target chains have produced their required markers.")
+            status("MAP", "That's all six. Every target printed its marker. Go break something real.")
         elif upcoming := following_lesson(lesson):
             status("NEXT", f"Preview {upcoming.name}: {upcoming.capability}. {upcoming.task}")
             print(f"       Run 'guide {upcoming.name}' to inspect it or 'next' to select it.")
@@ -876,8 +897,13 @@ def show_hints(lesson: Lesson, reveal_all: bool = False) -> None:
 
 
 class Workshop(cmd.Cmd):
-    intro = BANNER + "\nType 'guide' to resume, 'map' for the course, or 'help' for commands."
-    prompt = "pwn> "
+    intro = ""
+    # readline must not count the color escapes toward the prompt width, or
+    # line editing wraps wrong; \001..\002 mark them zero-width. Plain on a pipe.
+    if "NO_COLOR" not in os.environ and sys.stdout.isatty():
+        prompt = "\001\033[36m\002pwn>\001\033[0m\002 "
+    else:
+        prompt = "pwn> "
 
     @staticmethod
     def _lesson(argument: str) -> Lesson | None:
@@ -947,11 +973,11 @@ class Workshop(cmd.Cmd):
             if name.startswith("do_") and name != "do_EOF"
         )
         matches = difflib.get_close_matches(command, commands, n=1, cutoff=0.55)
-        status("INFO", f"Unknown command {command!r}.")
+        status("INFO", f"No command called {command!r}.")
         if matches:
-            status("NEXT", f"Did you mean {matches[0]!r}? Type 'help' for all commands.")
+            status("NEXT", f"Did you mean {matches[0]!r}? 'help' lists them all.")
         else:
-            status("NEXT", "Type 'help' for all commands.")
+            status("NEXT", "Type 'help' to see what this thing understands.")
 
     def do_quit(self, argument: str) -> bool:
         """Exit the workshop."""
@@ -980,9 +1006,9 @@ def main() -> int:
     args = parser.parse_args()
 
     if args.command is None:
-        print(accent(BANNER))
+        print(banner())
         list_lessons()
-        status("INFO", "Type 'guide' to resume, 'map' for the course, or 'help' for commands.")
+        status("INFO", "'guide' picks up where you left off. 'map' shows the board. 'help' lists the rest.")
         Workshop().cmdloop(intro="")
         return 0
     if args.command in {"list", "map"}:

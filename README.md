@@ -6,7 +6,7 @@
 curl -fsSL https://gr4phite.github.io/pwnology/tutorial.sh | bash
 ```
 
-x86-64 Linux, Python 3, GCC, Make. No sudo. Yes, you're piping curl into bash. [Read it first](tutorial.sh) if that bothers you. It should.
+x86-64 Linux, Python 3, GCC, Make. No sudo. On an M-series Mac, run it inside an amd64 Docker container ([how](#on-a-mac)). Yes, you're piping curl into bash. [Read it first](tutorial.sh) if that bothers you. It should.
 
 ## What is this
 
@@ -44,6 +44,18 @@ The order is in the [learning path](#learning-path). It's a suggestion. Skip aro
 - Everything in `requirements.txt` (pwntools plus the site build tools)
 
 You'll want these later: `patchelf`, `ROPgadget`, `seccomp-tools`, `pwninit`, a libc database.
+
+### On a Mac
+
+The labs are x86-64 Linux binaries, so macOS can't run them directly. On Apple Silicon, Docker Desktop runs an amd64 Linux container through Rosetta, and that's enough. All eight solvers pass in one on an M1.
+
+```bash
+docker run --platform linux/amd64 --rm -it -v "$PWD:/work" -w /work ubuntu:24.04 bash
+apt-get update && apt-get install -y python3 python3-venv python3-dev gcc make gdb qemu-user curl
+curl -fsSL https://gr4phite.github.io/pwnology/tutorial.sh | bash
+```
+
+The catch: Rosetta doesn't do `ptrace`, so plain `gdb` can't attach. Run the target under `qemu-x86_64 -g 1234` and connect with `target remote :1234` instead. Details are in the [x86-on-ARM guide](docs/08-x86-on-arm.md#apple-silicon-macs).
 
 ## Setup
 

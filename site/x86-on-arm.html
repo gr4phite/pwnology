@@ -186,6 +186,27 @@ ldd<span class="w"> </span>--version
 <li>The same exploit environment across ARM development and x86 deployment</li>
 </ul>
 <p>A VM remains the better approximation when the challenge depends on a real kernel, kernel exploitation, hardware features, or exact seccomp/ptrace behavior.</p>
+<h2 id="apple-silicon-macs">Apple Silicon Macs<a class="headerlink" href="#apple-silicon-macs" title="Permanent link">&para;</a></h2>
+<p>macOS cannot run the labs directly: they are x86-64 Linux ELF binaries. Docker Desktop on an M-series Mac runs <code>linux/amd64</code> containers through Rosetta, which is enough for the whole workshop. All eight reference solvers pass in an <code>ubuntu:24.04</code> amd64 container on an M1.</p>
+<p>Start a container with the repository mounted:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--platform<span class="w"> </span>linux/amd64<span class="w"> </span>--rm<span class="w"> </span>-it<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-v<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">:/work"</span><span class="w"> </span>-w<span class="w"> </span>/work<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>ubuntu:24.04<span class="w"> </span>bash
+</code></pre></div>
+
+<p>Inside it, install the build tools and run the bootstrap:</p>
+<div class="highlight"><pre><span></span><code>apt-get<span class="w"> </span>update<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>python3<span class="w"> </span>python3-venv<span class="w"> </span>python3-dev<span class="w"> </span>gcc<span class="w"> </span>make<span class="w"> </span>gdb<span class="w"> </span>qemu-user<span class="w"> </span>curl
+curl<span class="w"> </span>-fsSL<span class="w"> </span>https://gr4phite.github.io/pwnology/tutorial.sh<span class="w"> </span><span class="p">|</span><span class="w"> </span>bash
+</code></pre></div>
+
+<p>Without the bind mount the install lives only inside the container. Mount a host directory at <code>~/.local/share/pwnology</code> (or set <code>PWNOLOGY_HOME</code> to a mounted path) to keep solve scripts and progress between containers.</p>
+<h3 id="debugging-under-rosetta">Debugging under Rosetta<a class="headerlink" href="#debugging-under-rosetta" title="Permanent link">&para;</a></h3>
+<p>Rosetta does not implement <code>ptrace</code>, so plain <code>gdb ./target</code>, <code>gdb.debug</code>, and the solvers' <code>GDB</code> argument fail with <code>Couldn't get registers: Input/output error</code>. Run the target under QEMU's gdbstub inside the same container instead:</p>
+<div class="highlight"><pre><span></span><code>qemu-x86_64<span class="w"> </span>-g<span class="w"> </span><span class="m">1234</span><span class="w"> </span>labs/bin/ret2win<span class="w"> </span><span class="p">&amp;</span>
+gdb<span class="w"> </span>-q<span class="w"> </span>labs/bin/ret2win<span class="w"> </span>-ex<span class="w"> </span><span class="s1">'target remote :1234'</span><span class="w"> </span>-ex<span class="w"> </span><span class="s1">'break vuln'</span><span class="w"> </span>-ex<span class="w"> </span><span class="k">continue</span>
+</code></pre></div>
+
+<p>The QEMU caveats above apply. If you need native ptrace behavior, use a full x86-64 VM instead, for example <code>limactl start --arch=x86_64 template://ubuntu</code> or UTM in emulation mode. Both are much slower than the container.</p>
 <h2 id="exploit-portability-checklist">Exploit portability checklist<a class="headerlink" href="#exploit-portability-checklist" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -245,6 +266,10 @@ ldd<span class="w"> </span>--version
 </ul>
 </li>
 <li><a href="#option-2-an-amd64-container">Option 2: an amd64 container</a></li>
+<li><a href="#apple-silicon-macs">Apple Silicon Macs</a><ul>
+<li><a href="#debugging-under-rosetta">Debugging under Rosetta</a></li>
+</ul>
+</li>
 <li><a href="#exploit-portability-checklist">Exploit portability checklist</a></li>
 </ul>
 </div>

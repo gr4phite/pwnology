@@ -168,6 +168,38 @@ A container is useful when you need:
 
 A VM remains the better approximation when the challenge depends on a real kernel, kernel exploitation, hardware features, or exact seccomp/ptrace behavior.
 
+## Apple Silicon Macs
+
+macOS cannot run the labs directly: they are x86-64 Linux ELF binaries. Docker Desktop on an M-series Mac runs `linux/amd64` containers through Rosetta, which is enough for the whole workshop. All eight reference solvers pass in an `ubuntu:24.04` amd64 container on an M1.
+
+Start a container with the repository mounted:
+
+```bash
+docker run --platform linux/amd64 --rm -it \
+  -v "$PWD:/work" -w /work \
+  ubuntu:24.04 bash
+```
+
+Inside it, install the build tools and run the bootstrap:
+
+```bash
+apt-get update && apt-get install -y python3 python3-venv python3-dev gcc make gdb qemu-user curl
+curl -fsSL https://gr4phite.github.io/pwnology/tutorial.sh | bash
+```
+
+Without the bind mount the install lives only inside the container. Mount a host directory at `~/.local/share/pwnology` (or set `PWNOLOGY_HOME` to a mounted path) to keep solve scripts and progress between containers.
+
+### Debugging under Rosetta
+
+Rosetta does not implement `ptrace`, so plain `gdb ./target`, `gdb.debug`, and the solvers' `GDB` argument fail with `Couldn't get registers: Input/output error`. Run the target under QEMU's gdbstub inside the same container instead:
+
+```bash
+qemu-x86_64 -g 1234 labs/bin/ret2win &
+gdb -q labs/bin/ret2win -ex 'target remote :1234' -ex 'break vuln' -ex continue
+```
+
+The QEMU caveats above apply. If you need native ptrace behavior, use a full x86-64 VM instead, for example `limactl start --arch=x86_64 template://ubuntu` or UTM in emulation mode. Both are much slower than the container.
+
 ## Exploit portability checklist
 
 | Item | Must match the target |

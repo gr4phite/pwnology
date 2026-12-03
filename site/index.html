@@ -53,7 +53,7 @@
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://gr4phite.github.io/pwnology/tutorial.sh<span class="w"> </span><span class="p">|</span><span class="w"> </span>bash
 </code></pre></div>
 
-<p>x86-64 Linux, Python 3, GCC, Make. No sudo. Yes, you're piping curl into bash. <a href="tutorial.sh">Read it first</a> if that bothers you. It should.</p>
+<p>x86-64 Linux, Python 3, GCC, Make. No sudo. On an M-series Mac, run it inside an amd64 Docker container (<a href="#on-a-mac">how</a>). Yes, you're piping curl into bash. <a href="tutorial.sh">Read it first</a> if that bothers you. It should.</p>
 <h2 id="what-is-this">What is this<a class="headerlink" href="#what-is-this" title="Permanent link">&para;</a></h2>
 <p>Binaries that are broken on purpose, plus the notes you need to break them. You write the pwntools script, the binary either prints its marker or it doesn't, and you find out which.</p>
 <p>It starts with smashing a stack buffer and ends with a stripped PIE binary that tells you nothing about itself. In between: ROP, ret2libc, format strings, canaries, tcache poisoning with safe-linking, SROP.</p>
@@ -79,6 +79,14 @@
 <li>Everything in <code>requirements.txt</code> (pwntools plus the site build tools)</li>
 </ul>
 <p>You'll want these later: <code>patchelf</code>, <code>ROPgadget</code>, <code>seccomp-tools</code>, <code>pwninit</code>, a libc database.</p>
+<h3 id="on-a-mac">On a Mac<a class="headerlink" href="#on-a-mac" title="Permanent link">&para;</a></h3>
+<p>The labs are x86-64 Linux binaries, so macOS can't run them directly. On Apple Silicon, Docker Desktop runs an amd64 Linux container through Rosetta, and that's enough. All eight solvers pass in one on an M1.</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--platform<span class="w"> </span>linux/amd64<span class="w"> </span>--rm<span class="w"> </span>-it<span class="w"> </span>-v<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">:/work"</span><span class="w"> </span>-w<span class="w"> </span>/work<span class="w"> </span>ubuntu:24.04<span class="w"> </span>bash
+apt-get<span class="w"> </span>update<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>python3<span class="w"> </span>python3-venv<span class="w"> </span>python3-dev<span class="w"> </span>gcc<span class="w"> </span>make<span class="w"> </span>gdb<span class="w"> </span>qemu-user<span class="w"> </span>curl
+curl<span class="w"> </span>-fsSL<span class="w"> </span>https://gr4phite.github.io/pwnology/tutorial.sh<span class="w"> </span><span class="p">|</span><span class="w"> </span>bash
+</code></pre></div>
+
+<p>The catch: Rosetta doesn't do <code>ptrace</code>, so plain <code>gdb</code> can't attach. Run the target under <code>qemu-x86_64 -g 1234</code> and connect with <code>target remote :1234</code> instead. Details are in the <a href="x86-on-arm.html#apple-silicon-macs">x86-on-ARM guide</a>.</p>
 <h2 id="setup">Setup<a class="headerlink" href="#setup" title="Permanent link">&para;</a></h2>
 <p>The curl one-liner does all of this for you. If you'd rather clone:</p>
 <div class="highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/gr4phite/pwnology.git
