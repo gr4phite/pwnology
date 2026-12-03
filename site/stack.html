@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Turn a saved-RIP overwrite into ret2win, a ROP chain, and a two-stage ret2libc exploit.">
+  <meta name="description" content="Overwrite saved RIP, chain gadgets, leak libc, call system.">
   <meta name="generator" content="site/build.py">
   <title>Stack corruption &amp; ROP · Pwnology</title>
   <script>
@@ -37,7 +37,7 @@
       <label class="nav-filter-label" for="nav-filter">Find a page</label>
       <input class="nav-filter" id="nav-filter" type="search" placeholder="Filter topics…" autocomplete="off">
       <nav><section class="nav-group"><h2>Start here</h2><a class="nav-link" href="index.html"><span>Pwnology</span></a></section><section class="nav-group"><h2>Chapters</h2><a class="nav-link" href="foundations.html"><span>Binary foundations</span><small>Chapter 1</small></a><a class="nav-link active" href="stack.html" aria-current="page"><span>Stack corruption &amp; ROP</span><small>Chapter 2</small></a><a class="nav-link" href="format-string.html"><span>Format strings</span><small>Chapter 3</small></a><a class="nav-link" href="heap.html"><span>Heap exploitation</span><small>Chapter 4</small></a><a class="nav-link" href="advanced.html"><span>SROP &amp; seccomp</span><small>Chapter 5</small></a></section><section class="nav-group"><h2>Practice</h2><a class="nav-link" href="workshop.html"><span>Interactive workshop</span><small>Practice</small></a><a class="nav-link" href="capstone.html"><span>Capstone: stripped PIE</span><small>Capstone</small></a></section><section class="nav-group"><h2>Field guides</h2><a class="nav-link" href="tips-tricks.html"><span>Practical tips &amp; tricks</span></a><a class="nav-link" href="x86-on-arm.html"><span>x86 pwn on ARM Linux</span></a></section><section class="nav-group"><h2>Reference</h2><a class="nav-link" href="pwntools.html"><span>Pwntools cheatsheet</span></a><a class="nav-link" href="pwndbg.html"><span>Pwndbg cheatsheet</span></a></section></nav>
-      <div class="sidebar-note"><strong>Stuck on a crash?</strong><br>Open the chapter, inspect the target, then ask for a hint.</div>
+      <div class="sidebar-note"><strong>Segfault and no idea why?</strong><br>Check the chapter, look at the target in pwndbg, then try <code>hint</code>.</div>
     </aside>
     <main class="content" id="content">
       <div class="page-meta">
@@ -46,11 +46,12 @@
       </div>
       <header class="page-header">
         <h1>Stack corruption &amp; ROP</h1>
-        <p>Turn a saved-RIP overwrite into ret2win, a ROP chain, and a two-stage ret2libc exploit.</p>
+        <p>Overwrite saved RIP, chain gadgets, leak libc, call system.</p>
       </header>
       <article class="markdown-body">
+<p>The stack keeps return addresses right next to buffers you can write into. That one design choice is the reason this chapter exists. It starts with jumping to a function that's already there, moves on to building your own call chains out of gadgets, and ends with leaking libc and calling <code>system</code>.</p>
 <h2 id="21-ret2win-control-saved-rip">2.1 ret2win: control saved RIP<a class="headerlink" href="#21-ret2win-control-saved-rip" title="Permanent link">&para;</a></h2>
-<p>The bug in <code>labs/src/ret2win.c</code> is simple:</p>
+<p>The bug in <code>labs/src/ret2win.c</code> is about as simple as it gets:</p>
 <div class="highlight"><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">vuln</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="mi">32</span><span class="p">];</span>
 <span class="w">    </span><span class="n">read</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="mh">0x100</span><span class="p">);</span>
@@ -330,7 +331,7 @@ info registers rdi rsp
 </tbody>
 </table></article>
       <nav class="pager" aria-label="Adjacent pages"><a class="pager-link previous" href="foundations.html"><span>Previous</span><strong>Binary foundations</strong></a><a class="pager-link next" href="format-string.html"><span>Next</span><strong>Format strings</strong></a></nav>
-      <footer class="page-footer">Authorized labs only · Linux x86-64 · Built as static HTML</footer>
+      <footer class="page-footer">Authorized targets only · x86-64 Linux · No JS frameworks were harmed</footer>
     </main>
     <aside class="page-toc" aria-label="On this page">
       <p>On this page</p>

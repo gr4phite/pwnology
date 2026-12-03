@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Debug payloads, protocols, addresses, heap state, and remote-runtime mismatches methodically.">
+  <meta name="description" content="Stray newlines, short reads, wrong libc: the small things that break working exploits.">
   <meta name="generator" content="site/build.py">
   <title>Practical tips &amp; tricks · Pwnology</title>
   <script>
@@ -37,7 +37,7 @@
       <label class="nav-filter-label" for="nav-filter">Find a page</label>
       <input class="nav-filter" id="nav-filter" type="search" placeholder="Filter topics…" autocomplete="off">
       <nav><section class="nav-group"><h2>Start here</h2><a class="nav-link" href="index.html"><span>Pwnology</span></a></section><section class="nav-group"><h2>Chapters</h2><a class="nav-link" href="foundations.html"><span>Binary foundations</span><small>Chapter 1</small></a><a class="nav-link" href="stack.html"><span>Stack corruption &amp; ROP</span><small>Chapter 2</small></a><a class="nav-link" href="format-string.html"><span>Format strings</span><small>Chapter 3</small></a><a class="nav-link" href="heap.html"><span>Heap exploitation</span><small>Chapter 4</small></a><a class="nav-link" href="advanced.html"><span>SROP &amp; seccomp</span><small>Chapter 5</small></a></section><section class="nav-group"><h2>Practice</h2><a class="nav-link" href="workshop.html"><span>Interactive workshop</span><small>Practice</small></a><a class="nav-link" href="capstone.html"><span>Capstone: stripped PIE</span><small>Capstone</small></a></section><section class="nav-group"><h2>Field guides</h2><a class="nav-link active" href="tips-tricks.html" aria-current="page"><span>Practical tips &amp; tricks</span></a><a class="nav-link" href="x86-on-arm.html"><span>x86 pwn on ARM Linux</span></a></section><section class="nav-group"><h2>Reference</h2><a class="nav-link" href="pwntools.html"><span>Pwntools cheatsheet</span></a><a class="nav-link" href="pwndbg.html"><span>Pwndbg cheatsheet</span></a></section></nav>
-      <div class="sidebar-note"><strong>Stuck on a crash?</strong><br>Open the chapter, inspect the target, then ask for a hint.</div>
+      <div class="sidebar-note"><strong>Segfault and no idea why?</strong><br>Check the chapter, look at the target in pwndbg, then try <code>hint</code>.</div>
     </aside>
     <main class="content" id="content">
       <div class="page-meta">
@@ -46,10 +46,10 @@
       </div>
       <header class="page-header">
         <h1>Practical tips &amp; tricks</h1>
-        <p>Debug payloads, protocols, addresses, heap state, and remote-runtime mismatches methodically.</p>
+        <p>Stray newlines, short reads, wrong libc: the small things that break working exploits.</p>
       </header>
       <article class="markdown-body">
-<p>These are the small details that commonly decide whether an exploit works. Use this chapter as a debugging companion rather than a list of payload recipes.</p>
+<p>Most broken exploits aren't broken because of the technique. They're broken by a stray newline, a short read, or the wrong libc. This chapter collects those small details. Open it when something should work and doesn't.</p>
 <h2 id="reduce-the-problem">Reduce the problem<a class="headerlink" href="#reduce-the-problem" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Prove the smallest primitive first. If a ROP chain fails, test whether saved RIP reaches its first gadget before debugging the final syscall.</li>
@@ -175,7 +175,7 @@ The second chain sets RDI to /bin/sh and calls system.
 
 <p>The stage you cannot explain is usually the stage to inspect next.</p></article>
       <nav class="pager" aria-label="Adjacent pages"><a class="pager-link previous" href="capstone.html"><span>Previous</span><strong>Capstone: stripped PIE</strong></a><a class="pager-link next" href="x86-on-arm.html"><span>Next</span><strong>x86 pwn on ARM Linux</strong></a></nav>
-      <footer class="page-footer">Authorized labs only · Linux x86-64 · Built as static HTML</footer>
+      <footer class="page-footer">Authorized targets only · x86-64 Linux · No JS frameworks were harmed</footer>
     </main>
     <aside class="page-toc" aria-label="On this page">
       <p>On this page</p>

@@ -1,6 +1,6 @@
 # 5. Advanced CTF techniques
 
-This chapter adds two practical extensions of ROP: SROP for a syscall-only binary and ORW for seccomp. They follow the same rule as earlier chapters: identify the available registers/gadgets, then build the required machine state.
+Two situations where plain ROP isn't enough. With almost no gadgets, SROP gets the kernel to set every register for you. When seccomp blocks `execve`, ORW skips the shell and reads the flag directly. The method is the same as before: work out what state you need, then find a way to get there.
 
 ## 5.1 SROP: let the kernel restore every register
 

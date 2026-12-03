@@ -28,25 +28,25 @@ class Page:
 
 PAGES = [
     Page("README.md", "index", "Pwnology", "Start here",
-         "Start with a guided stack overflow. Finish by exploiting a stripped PIE target."),
+         "Start by smashing a 32-byte buffer. Finish by owning a stripped PIE binary."),
     Page("docs/01-foundations.md", "foundations", "Binary foundations", "Chapter 1",
-         "The ELF, stack, calling-convention, and mitigation model behind every later exploit."),
+         "Registers, stack frames, the calling convention, and the mitigations in your way."),
     Page("docs/02-stack.md", "stack", "Stack corruption & ROP", "Chapter 2",
-         "Turn a saved-RIP overwrite into ret2win, a ROP chain, and a two-stage ret2libc exploit."),
+         "Overwrite saved RIP, chain gadgets, leak libc, call system."),
     Page("docs/03-format-string.md", "format-string", "Format strings", "Chapter 3",
-         "Use attacker-controlled format directives for positional leaks and targeted memory writes."),
+         "One missing \"%s\" turns printf into arbitrary read and write."),
     Page("docs/04-heap.md", "heap", "Heap exploitation", "Chapter 4",
-         "Understand chunk metadata, tcache, fastbins, safe-linking, and use-after-free primitives."),
+         "Chunk metadata, tcache, safe-linking, and getting malloc to hand you the wrong memory."),
     Page("docs/05-advanced.md", "advanced", "SROP & seccomp", "Chapter 5",
-         "Forge signal frames when gadgets are scarce and use ORW when execve is unavailable."),
+         "Forge signal frames when gadgets run out. Read the flag when execve is blocked."),
     Page("docs/06-workshop.md", "workshop", "Interactive workshop", "Practice",
-         "Follow guided steps, write your own solvers, and resume auto-saved progress."),
+         "Write the solver, run it against the real binary, see the marker. Progress saves itself."),
     Page("docs/09-capstone.md", "capstone", "Capstone: stripped PIE", "Capstone",
-         "Combine reconnaissance, PIE and libc leaks, and ROP against a less cooperative target."),
+         "No source, no symbols, no hand-holding. Rebase PIE and libc, then build the chain."),
     Page("docs/07-tips-tricks.md", "tips-tricks", "Practical tips & tricks", "Field guide",
-         "Debug payloads, protocols, addresses, heap state, and remote-runtime mismatches methodically."),
+         "Stray newlines, short reads, wrong libc: the small things that break working exploits."),
     Page("docs/08-x86-on-arm.md", "x86-on-arm", "x86 pwn on ARM Linux", "Platform guide",
-         "Run and debug x86 CTF targets from an ARM host using QEMU, containers, and gdb-multiarch."),
+         "Run and debug x86 targets from an ARM box with QEMU, containers, and gdb-multiarch."),
     Page("cheatsheets/pwntools.md", "pwntools", "Pwntools cheatsheet", "Reference",
          "Tubes, packing, ELF rebasing, ROP, format strings, signal frames, cores, and process startup."),
     Page("cheatsheets/pwndbg.md", "pwndbg", "Pwndbg cheatsheet", "Reference",
@@ -176,7 +176,7 @@ def render(page: Page) -> str:
       <label class="nav-filter-label" for="nav-filter">Find a page</label>
       <input class="nav-filter" id="nav-filter" type="search" placeholder="Filter topics…" autocomplete="off">
       <nav>{navigation(page)}</nav>
-      <div class="sidebar-note"><strong>Stuck on a crash?</strong><br>Open the chapter, inspect the target, then ask for a hint.</div>
+      <div class="sidebar-note"><strong>Segfault and no idea why?</strong><br>Check the chapter, look at the target in pwndbg, then try <code>hint</code>.</div>
     </aside>
     <main class="content" id="content">
       <div class="page-meta">
@@ -189,7 +189,7 @@ def render(page: Page) -> str:
       </header>
       <article class="markdown-body">{article}</article>
       {pager(page)}
-      <footer class="page-footer">Authorized labs only · Linux x86-64 · Built as static HTML</footer>
+      <footer class="page-footer">Authorized targets only · x86-64 Linux · No JS frameworks were harmed</footer>
     </main>
     <aside class="page-toc" aria-label="On this page"{"" if toc else " hidden"}>
       <p>On this page</p>

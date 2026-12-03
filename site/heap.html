@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Understand chunk metadata, tcache, fastbins, safe-linking, and use-after-free primitives.">
+  <meta name="description" content="Chunk metadata, tcache, safe-linking, and getting malloc to hand you the wrong memory.">
   <meta name="generator" content="site/build.py">
   <title>Heap exploitation · Pwnology</title>
   <script>
@@ -37,7 +37,7 @@
       <label class="nav-filter-label" for="nav-filter">Find a page</label>
       <input class="nav-filter" id="nav-filter" type="search" placeholder="Filter topics…" autocomplete="off">
       <nav><section class="nav-group"><h2>Start here</h2><a class="nav-link" href="index.html"><span>Pwnology</span></a></section><section class="nav-group"><h2>Chapters</h2><a class="nav-link" href="foundations.html"><span>Binary foundations</span><small>Chapter 1</small></a><a class="nav-link" href="stack.html"><span>Stack corruption &amp; ROP</span><small>Chapter 2</small></a><a class="nav-link" href="format-string.html"><span>Format strings</span><small>Chapter 3</small></a><a class="nav-link active" href="heap.html" aria-current="page"><span>Heap exploitation</span><small>Chapter 4</small></a><a class="nav-link" href="advanced.html"><span>SROP &amp; seccomp</span><small>Chapter 5</small></a></section><section class="nav-group"><h2>Practice</h2><a class="nav-link" href="workshop.html"><span>Interactive workshop</span><small>Practice</small></a><a class="nav-link" href="capstone.html"><span>Capstone: stripped PIE</span><small>Capstone</small></a></section><section class="nav-group"><h2>Field guides</h2><a class="nav-link" href="tips-tricks.html"><span>Practical tips &amp; tricks</span></a><a class="nav-link" href="x86-on-arm.html"><span>x86 pwn on ARM Linux</span></a></section><section class="nav-group"><h2>Reference</h2><a class="nav-link" href="pwntools.html"><span>Pwntools cheatsheet</span></a><a class="nav-link" href="pwndbg.html"><span>Pwndbg cheatsheet</span></a></section></nav>
-      <div class="sidebar-note"><strong>Stuck on a crash?</strong><br>Open the chapter, inspect the target, then ask for a hint.</div>
+      <div class="sidebar-note"><strong>Segfault and no idea why?</strong><br>Check the chapter, look at the target in pwndbg, then try <code>hint</code>.</div>
     </aside>
     <main class="content" id="content">
       <div class="page-meta">
@@ -46,9 +46,10 @@
       </div>
       <header class="page-header">
         <h1>Heap exploitation</h1>
-        <p>Understand chunk metadata, tcache, fastbins, safe-linking, and use-after-free primitives.</p>
+        <p>Chunk metadata, tcache, safe-linking, and getting malloc to hand you the wrong memory.</p>
       </header>
       <article class="markdown-body">
+<p>On the stack you overwrite a return address. On the heap you lie to the allocator, and it hands you memory you shouldn't own. It's fiddlier than stack work and it depends more on the glibc version, so this chapter says which version each technique assumes.</p>
 <h2 id="41-understand-the-allocator-object-first">4.1 Understand the allocator object first<a class="headerlink" href="#41-understand-the-allocator-object-first" title="Permanent link">&para;</a></h2>
 <p><code>malloc</code> returns a pointer to user data, but glibc stores metadata immediately before it. A simplified allocated chunk looks like:</p>
 <table>
@@ -289,7 +290,7 @@ free(A); free(B); free(A)  # Old check passed because head was B
 </tbody>
 </table></article>
       <nav class="pager" aria-label="Adjacent pages"><a class="pager-link previous" href="format-string.html"><span>Previous</span><strong>Format strings</strong></a><a class="pager-link next" href="advanced.html"><span>Next</span><strong>SROP &amp; seccomp</strong></a></nav>
-      <footer class="page-footer">Authorized labs only · Linux x86-64 · Built as static HTML</footer>
+      <footer class="page-footer">Authorized targets only · x86-64 Linux · No JS frameworks were harmed</footer>
     </main>
     <aside class="page-toc" aria-label="On this page">
       <p>On this page</p>

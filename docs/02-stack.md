@@ -1,8 +1,10 @@
 # 2. Stack corruption and ROP
 
+The stack keeps return addresses right next to buffers you can write into. That one design choice is the reason this chapter exists. It starts with jumping to a function that's already there, moves on to building your own call chains out of gadgets, and ends with leaking libc and calling `system`.
+
 ## 2.1 ret2win: control saved RIP
 
-The bug in `labs/src/ret2win.c` is simple:
+The bug in `labs/src/ret2win.c` is about as simple as it gets:
 
 ```c
 void vuln(void) {

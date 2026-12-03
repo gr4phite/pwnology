@@ -1,8 +1,8 @@
 # 9. Capstone: rebase PIE and libc
 
-This culminating lab combines a stack overflow, two address disclosures, PIE rebasing, libc rebasing, and a ROP call to `system('/bin/sh')`. Work only on the local lab or a service you are explicitly authorized to test.
+This is where the guided exercises stop. You get a stripped PIE binary, a stack overflow, two leaked pointers, and no symbols. Rebase PIE, rebase libc, build the chain, call `system('/bin/sh')`. Nothing here is new, but this time nobody tells you which piece goes where. Work only on the local lab or a service you are explicitly authorized to test.
 
-Unlike the earlier guided exercises, start with the binary rather than its source:
+Start with the binary, not the source:
 
 ```bash
 make -C labs bin/capstone

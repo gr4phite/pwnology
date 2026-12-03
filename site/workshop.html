@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Follow guided steps, write your own solvers, and resume auto-saved progress.">
+  <meta name="description" content="Write the solver, run it against the real binary, see the marker. Progress saves itself.">
   <meta name="generator" content="site/build.py">
   <title>Interactive workshop · Pwnology</title>
   <script>
@@ -37,7 +37,7 @@
       <label class="nav-filter-label" for="nav-filter">Find a page</label>
       <input class="nav-filter" id="nav-filter" type="search" placeholder="Filter topics…" autocomplete="off">
       <nav><section class="nav-group"><h2>Start here</h2><a class="nav-link" href="index.html"><span>Pwnology</span></a></section><section class="nav-group"><h2>Chapters</h2><a class="nav-link" href="foundations.html"><span>Binary foundations</span><small>Chapter 1</small></a><a class="nav-link" href="stack.html"><span>Stack corruption &amp; ROP</span><small>Chapter 2</small></a><a class="nav-link" href="format-string.html"><span>Format strings</span><small>Chapter 3</small></a><a class="nav-link" href="heap.html"><span>Heap exploitation</span><small>Chapter 4</small></a><a class="nav-link" href="advanced.html"><span>SROP &amp; seccomp</span><small>Chapter 5</small></a></section><section class="nav-group"><h2>Practice</h2><a class="nav-link active" href="workshop.html" aria-current="page"><span>Interactive workshop</span><small>Practice</small></a><a class="nav-link" href="capstone.html"><span>Capstone: stripped PIE</span><small>Capstone</small></a></section><section class="nav-group"><h2>Field guides</h2><a class="nav-link" href="tips-tricks.html"><span>Practical tips &amp; tricks</span></a><a class="nav-link" href="x86-on-arm.html"><span>x86 pwn on ARM Linux</span></a></section><section class="nav-group"><h2>Reference</h2><a class="nav-link" href="pwntools.html"><span>Pwntools cheatsheet</span></a><a class="nav-link" href="pwndbg.html"><span>Pwndbg cheatsheet</span></a></section></nav>
-      <div class="sidebar-note"><strong>Stuck on a crash?</strong><br>Open the chapter, inspect the target, then ask for a hint.</div>
+      <div class="sidebar-note"><strong>Segfault and no idea why?</strong><br>Check the chapter, look at the target in pwndbg, then try <code>hint</code>.</div>
     </aside>
     <main class="content" id="content">
       <div class="page-meta">
@@ -46,11 +46,11 @@
       </div>
       <header class="page-header">
         <h1>Interactive workshop</h1>
-        <p>Follow guided steps, write your own solvers, and resume auto-saved progress.</p>
+        <p>Write the solver, run it against the real binary, see the marker. Progress saves itself.</p>
       </header>
       <article class="markdown-body">
-<p>The written chapters explain the techniques; the workshop turns them into six guided exploit exercises. It starts with target inspection and disassembly, helps you construct and debug each payload, and runs your editable script against the actual lab binary. Completion requires the target-visible success marker, not just a script that exits cleanly.</p>
-<p>There is no browser interface or extra TUI dependency. The workshop is a small command loop that works in a normal terminal and over SSH.</p>
+<p>Reading about exploits only gets you so far. The workshop gives you six exercises where you inspect the target, write the payload, debug it, and run it against the real binary. A lesson only counts as done when the target prints its success marker. A script that exits cleanly isn't enough.</p>
+<p>No browser and no TUI framework. It's a small command loop that works in any terminal, including over SSH.</p>
 <h2 id="run-without-cloning">Run without cloning<a class="headerlink" href="#run-without-cloning" title="Permanent link">&para;</a></h2>
 <p>On x86-64 Linux with Python 3, GCC, and Make:</p>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://gr4phite.github.io/pwnology/tutorial.sh<span class="w"> </span><span class="p">|</span><span class="w"> </span>bash
@@ -252,7 +252,7 @@ python3<span class="w"> </span>tutorial.py<span class="w"> </span>hint<span clas
 </ul>
 <p>Then change one assumption at a time. If you need a reference, compare your approach with <code>labs/exploits/LESSON.py</code> <strong>after</strong> attempting the exercise, and explain each difference rather than copying the whole file. The capstone reference is <code>labs/exploits/capstone_exploit.py</code>; its filename avoids colliding with pwntools' <code>capstone</code> disassembler dependency.</p></article>
       <nav class="pager" aria-label="Adjacent pages"><a class="pager-link previous" href="advanced.html"><span>Previous</span><strong>SROP &amp; seccomp</strong></a><a class="pager-link next" href="capstone.html"><span>Next</span><strong>Capstone: stripped PIE</strong></a></nav>
-      <footer class="page-footer">Authorized labs only · Linux x86-64 · Built as static HTML</footer>
+      <footer class="page-footer">Authorized targets only · x86-64 Linux · No JS frameworks were harmed</footer>
     </main>
     <aside class="page-toc" aria-label="On this page">
       <p>On this page</p>

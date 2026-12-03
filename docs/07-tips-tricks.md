@@ -1,6 +1,6 @@
 # 7. Practical tips and tricks
 
-These are the small details that commonly decide whether an exploit works. Use this chapter as a debugging companion rather than a list of payload recipes.
+Most broken exploits aren't broken because of the technique. They're broken by a stray newline, a short read, or the wrong libc. This chapter collects those small details. Open it when something should work and doesn't.
 
 ## Reduce the problem
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Use attacker-controlled format directives for positional leaks and targeted memory writes.">
+  <meta name="description" content="One missing &quot;%s&quot; turns printf into arbitrary read and write.">
   <meta name="generator" content="site/build.py">
   <title>Format strings · Pwnology</title>
   <script>
@@ -37,7 +37,7 @@
       <label class="nav-filter-label" for="nav-filter">Find a page</label>
       <input class="nav-filter" id="nav-filter" type="search" placeholder="Filter topics…" autocomplete="off">
       <nav><section class="nav-group"><h2>Start here</h2><a class="nav-link" href="index.html"><span>Pwnology</span></a></section><section class="nav-group"><h2>Chapters</h2><a class="nav-link" href="foundations.html"><span>Binary foundations</span><small>Chapter 1</small></a><a class="nav-link" href="stack.html"><span>Stack corruption &amp; ROP</span><small>Chapter 2</small></a><a class="nav-link active" href="format-string.html" aria-current="page"><span>Format strings</span><small>Chapter 3</small></a><a class="nav-link" href="heap.html"><span>Heap exploitation</span><small>Chapter 4</small></a><a class="nav-link" href="advanced.html"><span>SROP &amp; seccomp</span><small>Chapter 5</small></a></section><section class="nav-group"><h2>Practice</h2><a class="nav-link" href="workshop.html"><span>Interactive workshop</span><small>Practice</small></a><a class="nav-link" href="capstone.html"><span>Capstone: stripped PIE</span><small>Capstone</small></a></section><section class="nav-group"><h2>Field guides</h2><a class="nav-link" href="tips-tricks.html"><span>Practical tips &amp; tricks</span></a><a class="nav-link" href="x86-on-arm.html"><span>x86 pwn on ARM Linux</span></a></section><section class="nav-group"><h2>Reference</h2><a class="nav-link" href="pwntools.html"><span>Pwntools cheatsheet</span></a><a class="nav-link" href="pwndbg.html"><span>Pwndbg cheatsheet</span></a></section></nav>
-      <div class="sidebar-note"><strong>Stuck on a crash?</strong><br>Open the chapter, inspect the target, then ask for a hint.</div>
+      <div class="sidebar-note"><strong>Segfault and no idea why?</strong><br>Check the chapter, look at the target in pwndbg, then try <code>hint</code>.</div>
     </aside>
     <main class="content" id="content">
       <div class="page-meta">
@@ -46,9 +46,10 @@
       </div>
       <header class="page-header">
         <h1>Format strings</h1>
-        <p>Use attacker-controlled format directives for positional leaks and targeted memory writes.</p>
+        <p>One missing &quot;%s&quot; turns printf into arbitrary read and write.</p>
       </header>
       <article class="markdown-body">
+<p>One missing <code>"%s"</code> turns <code>printf</code> into a memory reader, and <code>%n</code> makes it a memory writer. Format-string bugs are rarer in the wild than they used to be, but CTFs love them, and they're the cleanest way to learn what "arbitrary read and write" actually means.</p>
 <h2 id="31-root-cause">3.1 Root cause<a class="headerlink" href="#31-root-cause" title="Permanent link">&para;</a></h2>
 <p>A format function expects a trusted format string plus a variable number of arguments:</p>
 <div class="highlight"><pre><span></span><code><span class="n">printf</span><span class="p">(</span><span class="s">"%s: %d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">score</span><span class="p">);</span>
@@ -295,7 +296,7 @@ writes:
 <li><strong>Blind format string:</strong> if output is not returned, use observable crashes/timing only in an authorized lab; a write primitive without feedback is much harder to calibrate.</li>
 </ul></article>
       <nav class="pager" aria-label="Adjacent pages"><a class="pager-link previous" href="stack.html"><span>Previous</span><strong>Stack corruption &amp; ROP</strong></a><a class="pager-link next" href="heap.html"><span>Next</span><strong>Heap exploitation</strong></a></nav>
-      <footer class="page-footer">Authorized labs only · Linux x86-64 · Built as static HTML</footer>
+      <footer class="page-footer">Authorized targets only · x86-64 Linux · No JS frameworks were harmed</footer>
     </main>
     <aside class="page-toc" aria-label="On this page">
       <p>On this page</p>

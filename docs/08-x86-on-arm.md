@@ -1,6 +1,6 @@
 # 8. Pwning x86 binaries on ARM Linux
 
-An ARM Linux host cannot execute x86 machine code directly. The exploit concepts stay the same, but you need an x86 execution environment and a debugger that understands the target architecture.
+CTF binaries are almost always x86. If your machine is ARM, it can't run them natively. Everything you know about exploitation still applies; you just need a way to run x86 code and a debugger that understands it.
 
 The two practical options are:
 

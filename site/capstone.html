@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Combine reconnaissance, PIE and libc leaks, and ROP against a less cooperative target.">
+  <meta name="description" content="No source, no symbols, no hand-holding. Rebase PIE and libc, then build the chain.">
   <meta name="generator" content="site/build.py">
   <title>Capstone: stripped PIE · Pwnology</title>
   <script>
@@ -37,7 +37,7 @@
       <label class="nav-filter-label" for="nav-filter">Find a page</label>
       <input class="nav-filter" id="nav-filter" type="search" placeholder="Filter topics…" autocomplete="off">
       <nav><section class="nav-group"><h2>Start here</h2><a class="nav-link" href="index.html"><span>Pwnology</span></a></section><section class="nav-group"><h2>Chapters</h2><a class="nav-link" href="foundations.html"><span>Binary foundations</span><small>Chapter 1</small></a><a class="nav-link" href="stack.html"><span>Stack corruption &amp; ROP</span><small>Chapter 2</small></a><a class="nav-link" href="format-string.html"><span>Format strings</span><small>Chapter 3</small></a><a class="nav-link" href="heap.html"><span>Heap exploitation</span><small>Chapter 4</small></a><a class="nav-link" href="advanced.html"><span>SROP &amp; seccomp</span><small>Chapter 5</small></a></section><section class="nav-group"><h2>Practice</h2><a class="nav-link" href="workshop.html"><span>Interactive workshop</span><small>Practice</small></a><a class="nav-link active" href="capstone.html" aria-current="page"><span>Capstone: stripped PIE</span><small>Capstone</small></a></section><section class="nav-group"><h2>Field guides</h2><a class="nav-link" href="tips-tricks.html"><span>Practical tips &amp; tricks</span></a><a class="nav-link" href="x86-on-arm.html"><span>x86 pwn on ARM Linux</span></a></section><section class="nav-group"><h2>Reference</h2><a class="nav-link" href="pwntools.html"><span>Pwntools cheatsheet</span></a><a class="nav-link" href="pwndbg.html"><span>Pwndbg cheatsheet</span></a></section></nav>
-      <div class="sidebar-note"><strong>Stuck on a crash?</strong><br>Open the chapter, inspect the target, then ask for a hint.</div>
+      <div class="sidebar-note"><strong>Segfault and no idea why?</strong><br>Check the chapter, look at the target in pwndbg, then try <code>hint</code>.</div>
     </aside>
     <main class="content" id="content">
       <div class="page-meta">
@@ -46,11 +46,11 @@
       </div>
       <header class="page-header">
         <h1>Capstone: stripped PIE</h1>
-        <p>Combine reconnaissance, PIE and libc leaks, and ROP against a less cooperative target.</p>
+        <p>No source, no symbols, no hand-holding. Rebase PIE and libc, then build the chain.</p>
       </header>
       <article class="markdown-body">
-<p>This culminating lab combines a stack overflow, two address disclosures, PIE rebasing, libc rebasing, and a ROP call to <code>system('/bin/sh')</code>. Work only on the local lab or a service you are explicitly authorized to test.</p>
-<p>Unlike the earlier guided exercises, start with the binary rather than its source:</p>
+<p>This is where the guided exercises stop. You get a stripped PIE binary, a stack overflow, two leaked pointers, and no symbols. Rebase PIE, rebase libc, build the chain, call <code>system('/bin/sh')</code>. Nothing here is new, but this time nobody tells you which piece goes where. Work only on the local lab or a service you are explicitly authorized to test.</p>
+<p>Start with the binary, not the source:</p>
 <div class="highlight"><pre><span></span><code>make<span class="w"> </span>-C<span class="w"> </span>labs<span class="w"> </span>bin/capstone
 file<span class="w"> </span>labs/bin/capstone
 pwn<span class="w"> </span>checksec<span class="w"> </span>labs/bin/capstone
@@ -121,7 +121,7 @@ python3<span class="w"> </span>labs/exploits/capstone_exploit.py<span class="w">
 <h2 id="extension-audit-the-address-arithmetic">Extension: audit the address arithmetic<a class="headerlink" href="#extension-audit-the-address-arithmetic" title="Permanent link">&para;</a></h2>
 <p>Without changing the target, extend your solver to log the banner RVA, <code>puts</code> offset, and each rebased gadget address. In GDB or pwndbg, compare the computed PIE and libc bases with <code>info proc mappings</code> on one run, then repeat under a different ASLR layout. Add an assertion that both computed bases are page-aligned. Finally, explain why page alignment is a useful sanity check but cannot prove that the supplied libc is the correct build.</p></article>
       <nav class="pager" aria-label="Adjacent pages"><a class="pager-link previous" href="workshop.html"><span>Previous</span><strong>Interactive workshop</strong></a><a class="pager-link next" href="tips-tricks.html"><span>Next</span><strong>Practical tips &amp; tricks</strong></a></nav>
-      <footer class="page-footer">Authorized labs only · Linux x86-64 · Built as static HTML</footer>
+      <footer class="page-footer">Authorized targets only · x86-64 Linux · No JS frameworks were harmed</footer>
     </main>
     <aside class="page-toc" aria-label="On this page">
       <p>On this page</p>

@@ -1,6 +1,8 @@
 # 1. Binary and exploitation foundations
 
-> **Hands-on route:** after completing the repository setup, run `python3 tutorial.py guide ret2win`. You can earn the first `RET2WIN_OK` before reading this whole chapter; return here when the guide raises a question about the ABI, stack frame, or mitigations.
+Every exploit in this repo comes down to one question: which bytes does the program trust, and what does it do with them? This chapter covers what you need to answer that: registers, the calling convention, stack frames, and the mitigations that get in your way.
+
+> **Prefer to learn by breaking things?** Run `python3 tutorial.py guide ret2win` after setup and get your first `RET2WIN_OK` now. Come back here when the guide mentions something you don't recognise.
 
 ## 1.1 The machine model that matters
 

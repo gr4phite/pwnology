@@ -1,5 +1,7 @@
 # 3. Format-string vulnerabilities
 
+One missing `"%s"` turns `printf` into a memory reader, and `%n` makes it a memory writer. Format-string bugs are rarer in the wild than they used to be, but CTFs love them, and they're the cleanest way to learn what "arbitrary read and write" actually means.
+
 ## 3.1 Root cause
 
 A format function expects a trusted format string plus a variable number of arguments:

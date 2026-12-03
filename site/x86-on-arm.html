@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Run and debug x86 CTF targets from an ARM host using QEMU, containers, and gdb-multiarch.">
+  <meta name="description" content="Run and debug x86 targets from an ARM box with QEMU, containers, and gdb-multiarch.">
   <meta name="generator" content="site/build.py">
   <title>x86 pwn on ARM Linux · Pwnology</title>
   <script>
@@ -37,7 +37,7 @@
       <label class="nav-filter-label" for="nav-filter">Find a page</label>
       <input class="nav-filter" id="nav-filter" type="search" placeholder="Filter topics…" autocomplete="off">
       <nav><section class="nav-group"><h2>Start here</h2><a class="nav-link" href="index.html"><span>Pwnology</span></a></section><section class="nav-group"><h2>Chapters</h2><a class="nav-link" href="foundations.html"><span>Binary foundations</span><small>Chapter 1</small></a><a class="nav-link" href="stack.html"><span>Stack corruption &amp; ROP</span><small>Chapter 2</small></a><a class="nav-link" href="format-string.html"><span>Format strings</span><small>Chapter 3</small></a><a class="nav-link" href="heap.html"><span>Heap exploitation</span><small>Chapter 4</small></a><a class="nav-link" href="advanced.html"><span>SROP &amp; seccomp</span><small>Chapter 5</small></a></section><section class="nav-group"><h2>Practice</h2><a class="nav-link" href="workshop.html"><span>Interactive workshop</span><small>Practice</small></a><a class="nav-link" href="capstone.html"><span>Capstone: stripped PIE</span><small>Capstone</small></a></section><section class="nav-group"><h2>Field guides</h2><a class="nav-link" href="tips-tricks.html"><span>Practical tips &amp; tricks</span></a><a class="nav-link active" href="x86-on-arm.html" aria-current="page"><span>x86 pwn on ARM Linux</span></a></section><section class="nav-group"><h2>Reference</h2><a class="nav-link" href="pwntools.html"><span>Pwntools cheatsheet</span></a><a class="nav-link" href="pwndbg.html"><span>Pwndbg cheatsheet</span></a></section></nav>
-      <div class="sidebar-note"><strong>Stuck on a crash?</strong><br>Open the chapter, inspect the target, then ask for a hint.</div>
+      <div class="sidebar-note"><strong>Segfault and no idea why?</strong><br>Check the chapter, look at the target in pwndbg, then try <code>hint</code>.</div>
     </aside>
     <main class="content" id="content">
       <div class="page-meta">
@@ -46,10 +46,10 @@
       </div>
       <header class="page-header">
         <h1>x86 pwn on ARM Linux</h1>
-        <p>Run and debug x86 CTF targets from an ARM host using QEMU, containers, and gdb-multiarch.</p>
+        <p>Run and debug x86 targets from an ARM box with QEMU, containers, and gdb-multiarch.</p>
       </header>
       <article class="markdown-body">
-<p>An ARM Linux host cannot execute x86 machine code directly. The exploit concepts stay the same, but you need an x86 execution environment and a debugger that understands the target architecture.</p>
+<p>CTF binaries are almost always x86. If your machine is ARM, it can't run them natively. Everything you know about exploitation still applies; you just need a way to run x86 code and a debugger that understands it.</p>
 <p>The two practical options are:</p>
 <ol>
 <li><strong>QEMU user mode:</strong> run one x86 or x86-64 binary directly under emulation.</li>
@@ -227,7 +227,7 @@ ldd<span class="w"> </span>--version
 </table>
 <p>A sound workflow is: analyze statically on ARM, run under QEMU or an amd64 container, debug with <code>gdb-multiarch</code>, and validate the final exploit against the real challenge environment. Emulation helps with instruction execution; it does not make an unmatched libc or remote protocol equivalent.</p></article>
       <nav class="pager" aria-label="Adjacent pages"><a class="pager-link previous" href="tips-tricks.html"><span>Previous</span><strong>Practical tips &amp; tricks</strong></a><a class="pager-link next" href="pwntools.html"><span>Next</span><strong>Pwntools cheatsheet</strong></a></nav>
-      <footer class="page-footer">Authorized labs only · Linux x86-64 · Built as static HTML</footer>
+      <footer class="page-footer">Authorized targets only · x86-64 Linux · No JS frameworks were harmed</footer>
     </main>
     <aside class="page-toc" aria-label="On this page">
       <p>On this page</p>

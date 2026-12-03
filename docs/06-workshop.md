@@ -1,8 +1,8 @@
 # 6. Interactive solve-script workshop
 
-The written chapters explain the techniques; the workshop turns them into six guided exploit exercises. It starts with target inspection and disassembly, helps you construct and debug each payload, and runs your editable script against the actual lab binary. Completion requires the target-visible success marker, not just a script that exits cleanly.
+Reading about exploits only gets you so far. The workshop gives you six exercises where you inspect the target, write the payload, debug it, and run it against the real binary. A lesson only counts as done when the target prints its success marker. A script that exits cleanly isn't enough.
 
-There is no browser interface or extra TUI dependency. The workshop is a small command loop that works in a normal terminal and over SSH.
+No browser and no TUI framework. It's a small command loop that works in any terminal, including over SSH.
 
 ## Run without cloning
 
