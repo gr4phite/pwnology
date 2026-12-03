@@ -1,30 +1,38 @@
 # Pwnology
 
-**From first overflow to stripped PIE: find the bug, forge the primitive, prove the win.**
-
 ## TL;DR
-
-One command drops you into the interactive workshop. No clone, no sudo, no magic payloads.
 
 ```bash
 curl -fsSL https://gr4phite.github.io/pwnology/tutorial.sh | bash
 ```
 
-You need x86-64 Linux with Python 3, GCC, and Make. The bootstrap builds real, intentionally vulnerable targets in `~/.local/share/pwnology`, then hands you the debugger-friendly workshop. Your exploit scripts and progress survive reruns.
+Requires x86-64 Linux, Python 3, GCC, and Make. No sudo required.
 
-> **Rules of engagement:** These binaries volunteered. Random services and other people's machines did not. Keep your experiments local, in CTFs, or inside explicitly authorized labs.
+## What is it
 
-## Start where you are
+Pwnology is a set of x86-64 binary exploitation notes and labs. You write pwntools scripts against local binaries. Source, build flags, and reference solvers are included.
 
-Never written an exploit? Basic C, Python, and terminal familiarity are enough. You do not need to memorize the x86 manual first. After [Setup](#setup), let the first target walk you through the full loop:
+The early labs cover stack overflows, ROP, ret2libc, format strings, and canaries. Later labs cover safe-linking, tcache poisoning, SROP, and a stripped PIE capstone.
+
+The reference solvers check for target-visible success markers. Exiting without a crash is not enough.
+
+Some C, Python, and terminal experience is useful. Prior exploitation experience is not required.
+
+> Only use these techniques on the included binaries, in CTFs, or on systems you are explicitly authorized to test.
+
+## What you do
+
+The first target has a 32-byte stack buffer and a `win` function. Overflow the buffer, return to `win`, and get the target to print `RET2WIN_OK`. Later targets add ASLR, libc, allocator metadata, signal frames, and stripped symbols.
+
+The workshop gives you an editable solve script for each lesson. Use `check` to run it against the real binary. If you are stuck, `hint` reveals one suggestion at a time.
+
+For a guided first lesson after [Setup](#setup):
 
 ```bash
 python3 tutorial.py guide ret2win
 ```
 
-Inspect the binary. Find the offset. Build the chain. Watch it fail, debug it, and make the target print the success marker. When you want more theory, the written chapters are waiting. When you want the answer, the reference solvers are there too—but take your shot first.
-
-Already comfortable with ROP? Skip ahead to safe-linked tcache poisoning, SROP, or the stripped-PIE capstone. The [learning path](#learning-path) is a map, not a locked door.
+The [learning path](#learning-path) lists the chapters and labs. You can skip around.
 
 ## Requirements
 
@@ -37,7 +45,7 @@ Optional but useful later: `patchelf`, `ROPgadget`, `seccomp-tools`, `pwninit`, 
 
 ## Setup
 
-Prefer your own checkout? Build the whole lab bench locally:
+To work from a checkout:
 
 ```bash
 git clone https://github.com/gr4phite/pwnology.git
@@ -49,9 +57,9 @@ make -C labs -j"$(nproc)"
 make -C labs check
 ```
 
-The compiler will warn about overflowing stack buffers. Good: those warnings are the lesson, not a broken build. Compiled binaries land in `labs/bin/`.
+The compiler warnings about overflowing stack buffers are expected. The buffers are supposed to overflow. Compiled binaries are written to `labs/bin/`.
 
-Each lab ships a reference exploit with a target-visible assertion. Run them in learning-path order:
+Run the reference solvers in learning-path order:
 
 ```bash
 python3 labs/exploits/ret2win.py
@@ -64,9 +72,9 @@ python3 labs/exploits/srop.py
 python3 labs/exploits/capstone_exploit.py
 ```
 
-A real win prints its marker: `RET2WIN_OK`, `RET2LIBC_OK`, `FORMAT_OK`, `CANARY_OK`, `TCACHE_OK`, `DUP_OK`, `SROP_OK`, or `CAPSTONE_OK`.
+Each successful solver prints and checks a unique marker: `RET2WIN_OK`, `RET2LIBC_OK`, `FORMAT_OK`, `CANARY_OK`, `TCACHE_OK`, `DUP_OK`, `SROP_OK`, or `CAPSTONE_OK`.
 
-To aim a solver at an authorized TCP lab service, use pwntools-style arguments:
+To run a solver against an authorized TCP lab service, use pwntools-style arguments:
 
 ```bash
 python3 labs/exploits/ret2win.py REMOTE HOST=127.0.0.1 PORT=9000
@@ -74,33 +82,31 @@ python3 labs/exploits/ret2libc.py REMOTE HOST=127.0.0.1 PORT=9000 \
   LIBC=/path/to/the/remote/libc.so.6
 ```
 
-Use `GDB` to launch through `gdb.debug` and `LOG_LEVEL=debug` to expose protocol traffic. The format and canary labs provide `OFFSET=` and `CANARY_POS=` overrides for compiler-dependent stack layouts. Run `make -C labs clean` to remove compiled artifacts.
+Use `GDB` to launch through `gdb.debug` and `LOG_LEVEL=debug` to inspect protocol traffic. The format and canary labs provide `OFFSET=` and `CANARY_POS=` overrides for compiler-dependent stack layouts. Run `make -C labs clean` to remove compiled artifacts.
 
-## Inside the workshop
+## Workshop commands
 
-The curlable bootstrap unpacks the tutorial into `~/.local/share/pwnology`, creates an isolated Python environment, builds the labs, and starts `tutorial.py`. Set `PWNOLOGY_HOME` to choose another location.
+The bootstrap installs into `~/.local/share/pwnology`, creates an isolated Python environment, builds the labs, and starts `tutorial.py`. Existing solve scripts and progress are preserved when you run it again. Set `PWNOLOGY_HOME` to use a different directory.
 
-For a noninteractive command such as listing lessons:
+To list lessons without entering the interactive loop:
 
 ```bash
 curl -fsSL https://gr4phite.github.io/pwnology/tutorial.sh | bash -s -- list
 ```
 
-Review [`tutorial.sh`](tutorial.sh) before executing it if you prefer not to pipe remote content directly into Bash. ARM users should follow the [x86-on-ARM guide](docs/08-x86-on-arm.md) instead of running the native bootstrap.
+Review [`tutorial.sh`](tutorial.sh) first if you do not want to pipe remote content directly into Bash. ARM users should follow the [x86-on-ARM guide](docs/08-x86-on-arm.md) instead of running the native bootstrap.
 
-Already cloned the repository? Activate `.venv` and enter the workshop directly:
+From a checkout, activate `.venv` and run:
 
 ```bash
 python3 tutorial.py
 ```
 
-Use `guide` for step-by-step instruction, `step` to advance, progressive `hint` commands when stuck, and `check` to run your script against the real target. Six lessons culminate in a stripped-PIE capstone. The course map records acquired primitives, while each check explains what the target actually did and what to inspect next.
+Use `guide` for step-by-step instruction, `step` to advance, `hint` for progressive hints, and `check` to test your script. Six lessons culminate in a stripped-PIE capstone. The course map records acquired primitives, and failed checks explain what the target did.
 
-The workshop auto-saves your current lesson, step, revealed hints, attempts, and completions in `work/progress.json`. Your editable solve scripts remain in their lesson directories, and restarting resumes the saved course state. See the [interactive workshop guide](docs/06-workshop.md) for the complete command loop.
+The workshop saves your current lesson, step, revealed hints, attempts, and completions in `work/progress.json`. Solve scripts remain in their lesson directories. See the [interactive workshop guide](docs/06-workshop.md) for the complete command loop.
 
 ## Learning path
-
-Every chapter adds a primitive you can actually run. Every solver has to prove the result.
 
 | Chapter | What you learn | Runnable labs |
 |---|---|---|
@@ -116,18 +122,18 @@ Every chapter adds a primitive you can actually run. Every solver has to prove t
 | [Pwntools cheatsheet](cheatsheets/pwntools.md) | Tubes, ELF, ROP, packing, formats, frames, cores | Copy-paste reference |
 | [Pwndbg cheatsheet](cheatsheets/pwndbg.md) | Stack, PIE, libc, heap, core-file debugging | Copy-paste reference |
 
-The capstone takes off the training wheels: start with reconnaissance rather than the source, derive both module bases, and prove control with the target-visible marker.
+The capstone asks you to begin with reconnaissance rather than the source, derive both module bases, and prove control with the target-visible marker.
 
-## The mental model
+## The basic model
 
-Exploits are not spells. They are chains of **primitives**:
+An exploit is a chain of **primitives**:
 
 1. **Bug:** overflow, UAF, OOB access, format string, integer error, or bad lifetime rule.
 2. **Primitive:** leak memory, write memory, repeat an allocation, or redirect control flow.
 3. **Address knowledge:** derive PIE, heap, stack, and libc bases from leaks or relative offsets.
 4. **Goal:** call `win`, spawn a shell, read a flag with ORW, overwrite a hook/GOT entry, or forge allocator state.
 
-Mitigations are constraints, not decorations. Read them before choosing the chain:
+Mitigations determine which chain is available:
 
 | Observation | First question | Typical direction |
 |---|---|---|
@@ -144,7 +150,7 @@ Mitigations are constraints, not decorations. Read them before choosing the chai
 
 ## Reconnaissance checklist
 
-Before writing a payload, make the binary talk:
+Run these before writing an exploit:
 
 ```bash
 file challenge
@@ -168,7 +174,7 @@ Then answer:
 
 ## Version policy
 
-Allocator attacks are **allocator-version attacks**, not generic C tricks. Copy a technique without checking glibc and the heap will correct you:
+Heap techniques depend on the glibc version:
 
 - tcache was introduced in glibc 2.26; safe-linking arrived in 2.32.
 - The classic unprotected tcache double-free and fastbin examples describe older glibc. Newer releases add key checks, safe-linking, alignment checks, and other consistency checks. glibc 2.43 removed fastbins entirely.
@@ -194,9 +200,9 @@ Allocator attacks are **allocator-version attacks**, not generic C tricks. Copy 
 └── LICENSE               # MIT license
 ```
 
-The lab binaries are non-PIE where a fixed address is part of the lesson. Real challenges often add PIE, full RELRO, newer glibc, stripped symbols, and seccomp; the chapters show how those constraints change the exploit.
+The lab binaries are non-PIE where a fixed address is part of the lesson. Real challenges often add PIE, full RELRO, newer glibc, stripped symbols, and seccomp; the chapters explain how those constraints change the exploit.
 
-## Go off-script
+## Suggested exercises
 
 - Change a stack lab's buffer size, rebuild it, and derive the new saved-RIP offset from disassembly instead of editing the old number blindly.
 - Step through the tcache lab at each free and allocation in pwndbg. Record the encoded pointer, position key, and decoded next chunk.
