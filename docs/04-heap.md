@@ -2,6 +2,8 @@
 
 On the stack you overwrite a return address. On the heap you lie to the allocator, and it hands you memory you shouldn't own. It's fiddlier than stack work and it depends more on the glibc version, so this chapter says which version each technique assumes.
 
+> **Hands-on:** the safe-linking attack is a guided exercise. Run `python3 tutorial.py guide tcache`.
+
 ## 4.1 Understand the allocator object first
 
 `malloc` returns a pointer to user data, but glibc stores metadata immediately before it. A simplified allocated chunk looks like:

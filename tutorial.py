@@ -59,11 +59,24 @@ def accent(text: str, code: str = "1") -> str:
 
 
 def banner() -> str:
-    """The masthead: brand mark that echoes the site, then the tagline."""
-    mark = accent("<*>", "36") + " " + accent("pwn", "1") + accent("ology", "36")
-    sub = accent("binary exploitation workshop", "2")
-    rule = accent("─" * 48, "2")
-    return f"{mark}  {sub}\n    {accent(TAGLINE, '2')}\n{rule}"
+    """ASCII masthead: an emblem box beside the wordmark, then a rule.
+
+    Inspired by Bedrock Linux's logo banner. The rising blocks are an
+    overflow motif. Unicode and color only on an interactive stream;
+    piped or NO_COLOR output falls back to plain ASCII.
+    """
+    tty = "NO_COLOR" not in os.environ and sys.stdout.isatty()
+    if tty:
+        box = ["╭───────╮", "│  <*>  │", "│ ▂▄▆█▏ │", "╰───────╯"]
+        dash = "─"
+    else:
+        box = ["+-------+", "| <*>   |", "| .-=#  |", "+-------+"]
+        dash = "-"
+    name = accent("pwn", "1") + accent("ology", "36")
+    right = ["", name, accent("binary exploitation workshop", "2"), accent(TAGLINE, "2")]
+    lines = [f"{accent(box[i], '2')}  {right[i]}".rstrip() for i in range(4)]
+    lines.append(accent(dash * 48, "2"))
+    return "\n".join(lines)
 
 
 # Kept so non-interactive callers that print a plain header still work.
@@ -671,6 +684,7 @@ def guide_lesson(lesson: Lesson) -> None:
     print(f"Capability: {lesson.capability}")
     print(step.body)
     print(f"\nEdit: {WORK / lesson.name / 'solve.py'}")
+    print(f"Read: {ROOT / lesson.document.split('#')[0]} (the written chapter for this lesson)")
     if number < len(lesson.steps):
         print("Continue: step (or step NUMBER to jump; step back to review)")
     else:

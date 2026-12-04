@@ -2,6 +2,8 @@
 
 This is where the guided exercises stop. You get a stripped PIE binary, a stack overflow, two leaked pointers, and no symbols. Rebase PIE, rebase libc, build the chain, call `system('/bin/sh')`. Nothing here is new, but this time nobody tells you which piece goes where. Work only on the local lab or a service you are explicitly authorized to test.
 
+> **Hands-on:** this is the workshop's final exercise. Run `python3 tutorial.py guide capstone`.
+
 Start with the binary, not the source:
 
 ```bash

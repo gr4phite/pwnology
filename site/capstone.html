@@ -50,6 +50,9 @@
       </header>
       <article class="markdown-body">
 <p>This is where the guided exercises stop. You get a stripped PIE binary, a stack overflow, two leaked pointers, and no symbols. Rebase PIE, rebase libc, build the chain, call <code>system('/bin/sh')</code>. Nothing here is new, but this time nobody tells you which piece goes where. Work only on the local lab or a service you are explicitly authorized to test.</p>
+<blockquote>
+<p><strong>Hands-on:</strong> this is the workshop's final exercise. Run <code>python3 tutorial.py guide capstone</code>.</p>
+</blockquote>
 <p>Start with the binary, not the source:</p>
 <div class="highlight"><pre><span></span><code>make<span class="w"> </span>-C<span class="w"> </span>labs<span class="w"> </span>bin/capstone
 file<span class="w"> </span>labs/bin/capstone

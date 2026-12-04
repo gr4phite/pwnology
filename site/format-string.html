@@ -50,6 +50,9 @@
       </header>
       <article class="markdown-body">
 <p>One missing <code>"%s"</code> turns <code>printf</code> into a memory reader, and <code>%n</code> makes it a memory writer. Format-string bugs are rarer in the wild than they used to be, but CTFs love them, and they're the cleanest way to learn what "arbitrary read and write" actually means.</p>
+<blockquote>
+<p><strong>Hands-on:</strong> the guided versions are <code>python3 tutorial.py guide format</code> and <code>guide canary</code>.</p>
+</blockquote>
 <h2 id="31-root-cause">3.1 Root cause<a class="headerlink" href="#31-root-cause" title="Permanent link">&para;</a></h2>
 <p>A format function expects a trusted format string plus a variable number of arguments:</p>
 <div class="highlight"><pre><span></span><code><span class="n">printf</span><span class="p">(</span><span class="s">"%s: %d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">score</span><span class="p">);</span>

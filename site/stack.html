@@ -50,6 +50,9 @@
       </header>
       <article class="markdown-body">
 <p>The stack keeps return addresses right next to buffers you can write into. That one design choice is the reason this chapter exists. It starts with jumping to a function that's already there, moves on to building your own call chains out of gadgets, and ends with leaking libc and calling <code>system</code>.</p>
+<blockquote>
+<p><strong>Hands-on:</strong> these are guided exercises in the workshop. Run <code>python3 tutorial.py guide ret2win</code>, then <code>guide ret2libc</code>.</p>
+</blockquote>
 <h2 id="21-ret2win-control-saved-rip">2.1 ret2win: control saved RIP<a class="headerlink" href="#21-ret2win-control-saved-rip" title="Permanent link">&para;</a></h2>
 <p>The bug in <code>labs/src/ret2win.c</code> is about as simple as it gets:</p>
 <div class="highlight"><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">vuln</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
