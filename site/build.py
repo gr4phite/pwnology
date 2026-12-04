@@ -2,13 +2,13 @@
 """Build the offline tutorial site. Requires Markdown and Pygments."""
 
 import base64
-from dataclasses import dataclass
 import gzip
-from html import escape, unescape
 import io
-from pathlib import Path
 import re
 import tarfile
+from dataclasses import dataclass
+from html import escape, unescape
+from pathlib import Path
 
 import markdown
 
@@ -133,7 +133,7 @@ def render(page: Page) -> str:
         output_format="html",
     )
     article = converter.convert((ROOT / page.source).read_text(encoding="utf-8"))
-    article = re.sub(r"<h1[^>]*>.*?</h1>", "", article, count=1, flags=re.S)
+    article = re.sub(r"<h1[^>]*>.*?</h1>", "", article, count=1, flags=re.DOTALL)
     article = rewrite_markdown_links(article)
     toc = converter.toc if page.slug != "index" else ""
 

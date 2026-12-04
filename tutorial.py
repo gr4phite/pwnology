@@ -3,15 +3,15 @@
 
 import argparse
 import cmd
-from dataclasses import dataclass
 import difflib
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
+from dataclasses import dataclass
+from pathlib import Path
 from textwrap import dedent
 
 ROOT = Path(__file__).resolve().parent
@@ -77,10 +77,6 @@ def banner() -> str:
     lines = [f"{accent(box[i], '2')}  {right[i]}".rstrip() for i in range(4)]
     lines.append(accent(dash * 48, "2"))
     return "\n".join(lines)
-
-
-# Kept so non-interactive callers that print a plain header still work.
-BANNER = f"PWNOLOGY / exploit workshop\n{TAGLINE}"
 
 
 def status(label: str, message: str) -> None:
@@ -767,45 +763,55 @@ def print_solver_output(output: str) -> None:
 
 def diagnose_failure(lesson: Lesson, returncode: int, output: str) -> tuple[str, str]:
     """Classify only evidence present in the exit status and captured output."""
-    if re.search(r"stack smashing detected|__stack_chk_fail|canary (?:check )?(?:failed|mismatch|corrupt)", output, re.I):
+    if re.search(r"stack smashing detected|__stack_chk_fail|canary (?:check )?(?:failed|mismatch|corrupt)", output, re.IGNORECASE):
         return (
             "Stack-smashing/canary failure",
-            "The captured output explicitly reports a stack-guard failure; "
-            "the checker cannot infer which payload byte or earlier assumption caused it.",
+            (
+                "The captured output explicitly reports a stack-guard failure; "
+                "the checker cannot infer which payload byte or earlier assumption caused it."
+            ),
         )
     if re.search(
         r"invalid literal for (?:int|float)|could not convert string to (?:int|float)|"
         r"int\(\) argument must be|could not parse (?:pointer|leak)|"
         r"struct\.error:|unpack requires a buffer|binascii\.Error:",
         output,
-        re.I,
+        re.IGNORECASE,
     ):
         return (
             "Numeric/leak parsing failure",
-            "The solver output contains a numeric, pointer, or leak parsing exception. "
-            "This identifies the failing operation, not the earlier exploit assumption that produced its input.",
+            (
+                "The solver output contains a numeric, pointer, or leak parsing exception. "
+                "This identifies the failing operation, not the earlier exploit assumption that produced its input."
+            ),
         )
     if returncode < 0 or re.search(
         r"\bEOF\b|Got EOF|EOFError|Segmentation fault|SIGSEGV|SIGABRT|SIGILL|SIGBUS|"
         r"core dumped|stopped with exit code -",
         output,
-        re.I,
+        re.IGNORECASE,
     ):
         return (
             "Crash/EOF",
-            "The exit status or captured output reports a crash or EOF. "
-            "The exact faulting stage is not established by this result alone.",
+            (
+                "The exit status or captured output reports a crash or EOF. "
+                "The exact faulting stage is not established by this result alone."
+            ),
         )
     if returncode == 0:
         return (
             "Missing target marker",
-            f"The solver exited 0, but {lesson.marker} was not observed. "
-            "A clean solver exit alone is not target proof.",
+            (
+                f"The solver exited 0, but {lesson.marker} was not observed. "
+                "A clean solver exit alone is not target proof."
+            ),
         )
     return (
         "Solver failure",
-        "The solver exited nonzero, but its output does not match a more specific diagnostic. "
-        "No further cause is inferred.",
+        (
+            "The solver exited nonzero, but its output does not match a more specific diagnostic. "
+            "No further cause is inferred."
+        ),
     )
 
 
@@ -835,7 +841,7 @@ def check_lesson(lesson: Lesson) -> bool:
     status("RUN", f"Attempt {state['attempts']}: {script} against {binary.name}; timeout={SOLVER_TIMEOUT}s.")
     try:
         result = subprocess.run(
-            [sys.executable, str(script)], cwd=ROOT, env=env,
+            [sys.executable, str(script)], check=False, cwd=ROOT, env=env,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, errors="replace", timeout=SOLVER_TIMEOUT,
         )
